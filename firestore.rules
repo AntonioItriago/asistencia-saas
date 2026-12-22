@@ -1,0 +1,70 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Funciones auxiliares
+    function estaLogueado() {
+      return request.auth != null;
+    }
+
+    function perfil() {
+      return get(/databases/$(database)/documents/empleados/$(request.auth.uid)).data;
+    }
+
+    function esSuperAdmin() {
+      return estaLogueado() && perfil().rol == 'superadmin';
+    }
+
+    function esAdminDe(empresaId) {
+      return estaLogueado() && perfil().rol == 'admin' && perfil().empresaId == empresaId;
+    }
+
+    function perteneceA(empresaId) {
+      return estaLogueado() && perfil().empresaId == empresaId;
+    }
+
+    // 1. Colección de Empresas
+    match /empresas/{empresaId} {
+      allow read: if perteneceA(empresaId) || esSuperAdmin();
+      allow update: if esAdminDe(empresaId) || esSuperAdmin();
+      allow create, delete: if esSuperAdmin();
+    }
+
+    // 2. Turnos por empresa
+    match /turnos/{turnoId} {
+      allow read: if perteneceA(resource.data.empresaId) || esSuperAdmin();
+      allow create, update, delete: if esAdminDe(request.resource.data.empresaId) || esSuperAdmin();
+    }
+
+    // 3. Empleados
+    match /empleados/{uid} {
+      allow read: if request.auth.uid == uid
+                  || esAdminDe(resource.data.empresaId)
+                  || esSuperAdmin();
+      allow create, update, delete: if esAdminDe(request.resource.data.empresaId) || esSuperAdmin();
+    }
+
+    // 4. Asistencias (cada empleado solo crea/lee las suyas; admin lee/cierra las de su empresa)
+    match /asistencias/{registroId} {
+      allow read: if esSuperAdmin()
+                  || esAdminDe(resource.data.empresaId)
+                  || (perteneceA(resource.data.empresaId) && resource.data.uid == request.auth.uid);
+
+      allow create: if perteneceA(request.resource.data.empresaId)
+                    && request.resource.data.uid == request.auth.uid;
+
+      allow update: if esSuperAdmin()
+                    || esAdminDe(resource.data.empresaId)
+                    || (perteneceA(resource.data.empresaId) && resource.data.uid == request.auth.uid);
+
+      allow delete: if esSuperAdmin();
+    }
+
+    // 5. Auditoría
+    match /auditoria/{logId} {
+      allow read: if esAdminDe(resource.data.empresaId) || esSuperAdmin();
+      allow create: if estaLogueado();
+      allow update, delete: if false;
+    }
+  }
+}

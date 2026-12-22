@@ -1,0 +1,12 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Estructura: asistencias/{empresaId}/{YYYY-MM-DD}/{archivo}
+    match /asistencias/{empresaId}/{fecha}/{archivo} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+                   && request.resource.size < 2 * 1024 * 1024 // Máx 2 MB
+                   && request.resource.contentType.matches('image/(jpeg|webp|png)');
+    }
+  }
+}
