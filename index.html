@@ -3,66 +3,115 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Control de Asistencia Cloud</title>
-  <link rel="stylesheet" href="css/styles.css" />
+  <title>Control de Asistencia</title>
+  <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-  <main id="app">
-    <!-- Login -->
-    <section id="login-view" class="card">
-      <h1>Control de Asistencia</h1>
-      <p class="muted">Acceso multi-empresa en la nube</p>
-      <form id="login-form">
-        <label>Correo electrónico
-          <input type="email" id="login-email" required autocomplete="username" />
-        </label>
-        <label>Contraseña
-          <input type="password" id="login-password" required autocomplete="current-password" />
-        </label>
-        <button type="submit">Entrar</button>
+  <main class="page">
+    <!-- Vista de inicio de sesión (estilo tarjeta limpia) -->
+    <section id="login-view" class="card login-card">
+      <div class="brand">
+        <div class="brand-title">
+          <span class="brand-icon" aria-hidden="true">🏢</span>
+          <h1 id="brand-name">Control de Asistencia</h1>
+        </div>
+        <p id="brand-location" class="brand-location">📍 Acceso multi-empresa</p>
+      </div>
+
+      <form id="login-form" class="form">
+        <div class="field">
+          <label for="login-email">Correo electrónico:</label>
+          <input
+            id="login-email"
+            type="email"
+            autocomplete="email"
+            placeholder="usuario@empresa.com"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="login-password">Contraseña:</label>
+          <div class="password-wrap">
+            <input
+              id="login-password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              required
+            />
+            <button
+              type="button"
+              id="toggle-password"
+              class="eye-btn"
+              aria-label="Mostrar u ocultar contraseña"
+            >
+              👁️
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Ingresar</button>
+        <p id="login-error" class="error-msg" role="alert"></p>
       </form>
-      <p id="login-error" class="error"></p>
     </section>
 
-    <!-- Panel principal (Empleado / Admin / SuperAdmin) -->
-    <section id="dashboard-view" class="hidden">
-      <header class="topbar">
+    <!-- Vista principal autenticada -->
+    <section id="app-view" class="card app-card hidden">
+      <header class="app-header">
         <div>
-          <strong id="empresa-nombre">Empresa</strong>
-          <span id="usuario-badge" class="badge"></span>
+          <h2 id="empresa-nombre">Empresa</h2>
+          <p id="usuario-info" class="muted"></p>
         </div>
-        <button id="btn-logout" type="button">Salir</button>
+        <button type="button" id="logout-btn" class="btn btn-secondary">Salir</button>
       </header>
 
-      <nav class="tabs">
-        <button data-tab="marcaje" class="active">Marcaje</button>
-        <button data-tab="historial">Mis registros</button>
-        <button data-tab="admin" class="admin-only hidden">Administración</button>
+      <nav class="tabs" aria-label="Secciones">
+        <button type="button" class="tab-btn active" data-tab="marcaje">Marcaje</button>
+        <button type="button" class="tab-btn" data-tab="registros">Mis registros</button>
+        <button type="button" id="admin-tab-btn" class="tab-btn hidden" data-tab="admin">
+          Administración
+        </button>
       </nav>
 
-      <!-- Marcaje -->
-      <div id="tab-marcaje" class="tab-panel card">
-        <h2>Registro con prueba de vida</h2>
-        <p id="geo-status" class="muted">Verificando ubicación...</p>
+      <!-- Tab: Marcaje -->
+      <div id="tab-marcaje" class="tab-panel">
+        <h3>Registro con prueba de vida</h3>
+        <p id="geo-status" class="status-text">Verificando ubicación...</p>
+
         <div class="camera-box">
-          <video id="video" autoplay playsinline muted></video>
-          <canvas id="overlay"></canvas>
+          <video id="video" playsinline muted></video>
+          <canvas id="overlay" class="hidden"></canvas>
         </div>
-        <p id="liveness-status" class="muted">Inicia la cámara y parpadea para validar.</p>
+
+        <p id="liveness-status" class="status-text">
+          Inicia la cámara y parpadea para validar.
+        </p>
+
         <div class="actions">
-          <button id="btn-camara" type="button">Activar cámara</button>
-          <button id="btn-entrada" type="button" disabled>Marcar entrada</button>
-          <button id="btn-salida" type="button" disabled>Marcar salida</button>
+          <button type="button" id="start-camera-btn" class="btn btn-secondary">
+            Activar cámara
+          </button>
+          <button type="button" id="mark-in-btn" class="btn btn-primary" disabled>
+            Marcar entrada
+          </button>
+          <button type="button" id="mark-out-btn" class="btn btn-outline" disabled>
+            Marcar salida
+          </button>
         </div>
       </div>
 
-      <!-- Historial -->
-      <div id="tab-historial" class="tab-panel card hidden">
-        <div class="row-between">
-          <h2>Registros</h2>
+      <!-- Tab: Registros -->
+      <div id="tab-registros" class="tab-panel hidden">
+        <div class="panel-top">
+          <h3>Registros</h3>
           <div class="actions">
-            <button id="btn-csv" type="button">Exportar CSV</button>
-            <button id="btn-print" type="button">Imprimir</button>
+            <button type="button" id="export-csv-btn" class="btn btn-secondary">
+              Exportar CSV
+            </button>
+            <button type="button" id="print-btn" class="btn btn-outline">
+              Imprimir
+            </button>
           </div>
         </div>
         <div class="table-wrap">
@@ -82,28 +131,38 @@
         </div>
       </div>
 
-      <!-- Admin -->
-      <div id="tab-admin" class="tab-panel card hidden">
-        <h2>Configuración de empresa</h2>
-        <form id="empresa-form">
-          <label>Nombre comercial
-            <input type="text" id="emp-nombre" required />
-          </label>
-          <label>Latitud
-            <input type="number" step="any" id="emp-lat" required />
-          </label>
-          <label>Longitud
-            <input type="number" step="any" id="emp-lng" required />
-          </label>
-          <label>Radio geocerca (metros)
-            <input type="number" id="emp-radio" value="100" min="10" required />
-          </label>
-          <button type="submit">Guardar geocerca</button>
+      <!-- Tab: Administración -->
+      <div id="tab-admin" class="tab-panel hidden">
+        <h3>Configuración de empresa</h3>
+        <form id="empresa-config-form" class="grid-form">
+          <div class="field">
+            <label for="cfg-nombre">Nombre comercial</label>
+            <input id="cfg-nombre" type="text" required />
+          </div>
+          <div class="field">
+            <label for="cfg-lat">Latitud</label>
+            <input id="cfg-lat" type="number" step="any" required />
+          </div>
+          <div class="field">
+            <label for="cfg-lng">Longitud</label>
+            <input id="cfg-lng" type="number" step="any" required />
+          </div>
+          <div class="field">
+            <label for="cfg-radio">Radio geocerca (metros)</label>
+            <input id="cfg-radio" type="number" min="10" step="1" value="100" required />
+          </div>
+          <div class="field full">
+            <label for="cfg-tipos">Tipos de empleado (separados por coma)</label>
+            <input id="cfg-tipos" type="text" placeholder="admin, usuario, supervisor" />
+          </div>
+          <div class="full">
+            <button type="submit" class="btn btn-primary">Guardar geocerca</button>
+          </div>
         </form>
       </div>
     </section>
   </main>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="./js/app.js"></script>
 </body>
 </html>
