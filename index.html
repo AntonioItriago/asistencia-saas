@@ -8,7 +8,7 @@
 </head>
 <body>
   <main class="page">
-    <!-- Vista de inicio de sesión (estilo tarjeta limpia) -->
+    <!-- Vista de inicio de sesión -->
     <section id="login-view" class="card login-card">
       <div class="brand">
         <div class="brand-title">
@@ -18,36 +18,61 @@
         <p id="brand-location" class="brand-location">📍 Acceso multi-empresa</p>
       </div>
 
-      <form id="login-form" class="form">
-        <div class="field">
-          <label for="login-email">Correo electrónico:</label>
-          <input
-            id="login-email"
-            type="email"
-            autocomplete="email"
-            placeholder="usuario@empresa.com"
-            required
-          />
-        </div>
+      <div class="mode-switch" role="tablist" aria-label="Tipo de acceso">
+        <button type="button" id="mode-cedula-btn" class="tab-btn active" data-mode="cedula">
+          Ingreso por cédula
+        </button>
+        <button type="button" id="mode-email-btn" class="tab-btn" data-mode="email">
+          SuperAdmin (correo)
+        </button>
+      </div>
 
-        <div class="field">
-          <label for="login-password">Contraseña:</label>
-          <div class="password-wrap">
+      <form id="login-form" class="form">
+        <!-- Acceso empleados / admins por cédula -->
+        <div id="cedula-fields">
+          <div class="field">
+            <label for="login-cedula">Número de cédula:</label>
             <input
-              id="login-password"
-              type="password"
-              autocomplete="current-password"
-              placeholder="••••••••"
+              id="login-cedula"
+              type="text"
+              inputmode="numeric"
+              autocomplete="username"
+              placeholder="Ej. 12345678"
               required
             />
-            <button
-              type="button"
-              id="toggle-password"
-              class="eye-btn"
-              aria-label="Mostrar u ocultar contraseña"
-            >
-              👁️
-            </button>
+          </div>
+        </div>
+
+        <!-- Acceso exclusivo SuperAdmin por correo y contraseña -->
+        <div id="email-fields" class="hidden">
+          <div class="field">
+            <label for="login-email">Correo electrónico (SuperAdmin):</label>
+            <input
+              id="login-email"
+              type="email"
+              autocomplete="email"
+              placeholder="superadmin@tu-dominio.com"
+            />
+          </div>
+
+          <div class="field">
+            <label for="login-password">Contraseña:</label>
+            <div class="password-wrap">
+              <input
+                id="login-password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="••••••••"
+              />
+              <button
+                type="button"
+                id="toggle-password"
+                class="eye-btn"
+                aria-label="Mostrar u ocultar contraseña"
+              >
+                👁️
+              </button>
+            </div>
           </div>
         </div>
 
@@ -71,6 +96,9 @@
         <button type="button" class="tab-btn" data-tab="registros">Mis registros</button>
         <button type="button" id="admin-tab-btn" class="tab-btn hidden" data-tab="admin">
           Administración
+        </button>
+        <button type="button" id="superadmin-tab-btn" class="tab-btn superadmin-only hidden" data-tab="superadmin">
+          Empresas (SaaS)
         </button>
       </nav>
 
@@ -131,7 +159,7 @@
         </div>
       </div>
 
-      <!-- Tab: Administración -->
+      <!-- Tab: Administración de empresa -->
       <div id="tab-admin" class="tab-panel hidden">
         <h3>Configuración de empresa</h3>
         <form id="empresa-config-form" class="grid-form">
@@ -159,6 +187,83 @@
             <button type="submit" class="btn btn-primary">Guardar geocerca</button>
           </div>
         </form>
+      </div>
+
+      <!-- Tab: SuperAdmin (crear / editar empresas) -->
+      <div id="tab-superadmin" class="tab-panel superadmin-only hidden">
+        <h3>Creación y mantenimiento de empresas</h3>
+        <form id="superadmin-empresa-form" class="grid-form">
+          <div class="field">
+            <label for="sa-empresa-id">ID Empresa (slug único)</label>
+            <input id="sa-empresa-id" type="text" placeholder="kokopan-bna" required />
+          </div>
+          <div class="field">
+            <label for="sa-nombre">Nombre comercial</label>
+            <input id="sa-nombre" type="text" placeholder="KokoPan" required />
+          </div>
+          <div class="field">
+            <label for="sa-lat">Latitud</label>
+            <input id="sa-lat" type="number" step="any" required />
+          </div>
+          <div class="field">
+            <label for="sa-lng">Longitud</label>
+            <input id="sa-lng" type="number" step="any" required />
+          </div>
+          <div class="field">
+            <label for="sa-radio">Radio geocerca (metros)</label>
+            <input id="sa-radio" type="number" min="10" value="100" required />
+          </div>
+          <div class="field">
+            <label for="sa-tipos">Tipos de empleado (separados por coma)</label>
+            <input id="sa-tipos" type="text" value="admin, usuario, supervisor" />
+          </div>
+          <div class="field full check-row">
+            <label class="checkbox-label">
+              <input id="sa-uso-indefinido" type="checkbox" checked />
+              Uso indefinido (sin fecha de vencimiento / demo)
+            </label>
+          </div>
+          <div id="sa-fecha-demo-wrap" class="field full hidden">
+            <label for="sa-fecha-fin-demo">Fecha fin demo</label>
+            <input id="sa-fecha-fin-demo" type="date" />
+          </div>
+          <div class="field">
+            <label for="sa-admin-nombre">Nombre admin de empresa</label>
+            <input id="sa-admin-nombre" type="text" placeholder="Admin KokoPan" />
+          </div>
+          <div class="field">
+            <label for="sa-admin-cedula">Cédula admin (acceso)</label>
+            <input id="sa-admin-cedula" type="text" placeholder="12345678" />
+          </div>
+          <div class="field">
+            <label for="sa-admin-email">Correo acceso empresa/admin (opcional)</label>
+            <input id="sa-admin-email" type="email" placeholder="admin@empresa.com" />
+          </div>
+          <div class="field">
+            <label for="sa-admin-password">Contraseña inicial (opcional)</label>
+            <input id="sa-admin-password" type="password" minlength="6" placeholder="Mínimo 6 caracteres" />
+          </div>
+          <div class="full actions">
+            <button type="submit" id="sa-save-btn" class="btn btn-primary">Guardar empresa</button>
+            <button type="button" id="sa-reset-btn" class="btn btn-outline">Limpiar formulario</button>
+          </div>
+          <p id="sa-status" class="status-text full"></p>
+        </form>
+
+        <div class="table-wrap" style="margin-top: 20px;">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Empresa</th>
+                <th>Vigencia</th>
+                <th>Fin demo</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="sa-empresas-tbody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
   </main>

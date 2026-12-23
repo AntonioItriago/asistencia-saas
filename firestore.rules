@@ -2,69 +2,36 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Funciones auxiliares
-    function estaLogueado() {
+    function isSignedIn() {
       return request.auth != null;
     }
 
-    function perfil() {
-      return get(/databases/$(database)/documents/empleados/$(request.auth.uid)).data;
+    function isSuperAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/empleados/$(request.auth.uid))
+        && get(/databases/$(database)/documents/empleados/$(request.auth.uid)).data.rol == 'superadmin';
     }
 
-    function esSuperAdmin() {
-      return estaLogueado() && perfil().rol == 'superadmin';
-    }
-
-    function esAdminDe(empresaId) {
-      return estaLogueado() && perfil().rol == 'admin' && perfil().empresaId == empresaId;
-    }
-
-    function perteneceA(empresaId) {
-      return estaLogueado() && perfil().empresaId == empresaId;
-    }
-
-    // 1. Colección de Empresas
+    // Empresas: solo superadmin crea/edita; lectura abierta para MVP (endurecer luego si conviene)
     match /empresas/{empresaId} {
-      allow read: if perteneceA(empresaId) || esSuperAdmin();
-      allow update: if esAdminDe(empresaId) || esSuperAdmin();
-      allow create, delete: if esSuperAdmin();
+      allow read: if true;
+      allow create, update, delete: if isSuperAdmin();
     }
 
-    // 2. Turnos por empresa
-    match /turnos/{turnoId} {
-      allow read: if perteneceA(resource.data.empresaId) || esSuperAdmin();
-      allow create, update, delete: if esAdminDe(request.resource.data.empresaId) || esSuperAdmin();
+    // Empleados: lectura para validar cédula en login (MVP); escritura solo superadmin
+    match /empleados/{empleadoId} {
+      allow read: if true;
+      allow create, update: if isSuperAdmin();
+      allow delete: if isSuperAdmin();
     }
 
-    // 3. Empleados
-    match /empleados/{uid} {
-      allow read: if request.auth.uid == uid
-                  || esAdminDe(resource.data.empresaId)
-                  || esSuperAdmin();
-      allow create, update, delete: if esAdminDe(request.resource.data.empresaId) || esSuperAdmin();
-    }
-
-    // 4. Asistencias (cada empleado solo crea/lee las suyas; admin lee/cierra las de su empresa)
-    match /asistencias/{registroId} {
-      allow read: if esSuperAdmin()
-                  || esAdminDe(resource.data.empresaId)
-                  || (perteneceA(resource.data.empresaId) && resource.data.uid == request.auth.uid);
-
-      allow create: if perteneceA(request.resource.data.empresaId)
-                    && request.resource.data.uid == request.auth.uid;
-
-      allow update: if esSuperAdmin()
-                    || esAdminDe(resource.data.empresaId)
-                    || (perteneceA(resource.data.empresaId) && resource.data.uid == request.auth.uid);
-
-      allow delete: if esSuperAdmin();
-    }
-
-    // 5. Auditoría
-    match /auditoria/{logId} {
-      allow read: if esAdminDe(resource.data.empresaId) || esSuperAdmin();
-      allow create: if estaLogueado();
-      allow update, delete: if false;
+    // Asistencias: MVP con acceso por cédula (en producción conviene exigir Auth/PIN o Cloud Function)
+    match /asistencias/{asistenciaId} {
+      allow read: if true;
+      allow create: if request.resource.data.empresaId is string
+        && request.resource.data.cedula is string
+        && request.resource.data.livenessOk == true;
+      allow update, delete: if isSuperAdmin();
     }
   }
 }
