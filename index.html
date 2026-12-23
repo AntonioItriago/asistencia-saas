@@ -4,270 +4,234 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Control de Asistencia</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#007bff" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-  <main class="page">
-    <!-- Vista de inicio de sesión -->
-    <section id="login-view" class="card login-card">
-      <div class="brand">
-        <div class="brand-title">
-          <span class="brand-icon" aria-hidden="true">🏢</span>
-          <h1 id="brand-name">Control de Asistencia</h1>
-        </div>
-        <p id="brand-location" class="brand-location">📍 Acceso multi-empresa</p>
+  <div class="container login-container" id="main-container">
+    <!-- LOGIN -->
+    <div id="pantalla-login" class="pantalla activa">
+      <h2 id="login-titulo">🕐 Control de Asistencia</h2>
+      <div id="login-slogan" class="login-slogan"></div>
+      <div id="login-direccion" class="login-direccion"></div>
+
+      <div class="form-group">
+        <label for="usuario">Usuario:</label>
+        <input type="text" id="usuario" autocomplete="off" />
       </div>
 
-      <div class="mode-switch" role="tablist" aria-label="Tipo de acceso">
-        <button type="button" id="mode-cedula-btn" class="tab-btn active" data-mode="cedula">
-          Ingreso por cédula
-        </button>
-        <button type="button" id="mode-email-btn" class="tab-btn" data-mode="email">
-          SuperAdmin (correo)
-        </button>
-      </div>
-
-      <form id="login-form" class="form">
-        <!-- Acceso empleados / admins por cédula -->
-        <div id="cedula-fields">
-          <div class="field">
-            <label for="login-cedula">Número de cédula:</label>
-            <input
-              id="login-cedula"
-              type="text"
-              inputmode="numeric"
-              autocomplete="username"
-              placeholder="Ej. 12345678"
-              required
-            />
-          </div>
-        </div>
-
-        <!-- Acceso exclusivo SuperAdmin por correo y contraseña -->
-        <div id="email-fields" class="hidden">
-          <div class="field">
-            <label for="login-email">Correo electrónico (SuperAdmin):</label>
-            <input
-              id="login-email"
-              type="email"
-              autocomplete="email"
-              placeholder="superadmin@tu-dominio.com"
-            />
-          </div>
-
-          <div class="field">
-            <label for="login-password">Contraseña:</label>
-            <div class="password-wrap">
-              <input
-                id="login-password"
-                type="password"
-                autocomplete="current-password"
-                placeholder="••••••••"
-              />
-              <button
-                type="button"
-                id="toggle-password"
-                class="eye-btn"
-                aria-label="Mostrar u ocultar contraseña"
-              >
-                👁️
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-block">Ingresar</button>
-        <p id="login-error" class="error-msg" role="alert"></p>
-      </form>
-    </section>
-
-    <!-- Vista principal autenticada -->
-    <section id="app-view" class="card app-card hidden">
-      <header class="app-header">
-        <div>
-          <h2 id="empresa-nombre">Empresa</h2>
-          <p id="usuario-info" class="muted"></p>
-        </div>
-        <button type="button" id="logout-btn" class="btn btn-secondary">Salir</button>
-      </header>
-
-      <nav class="tabs" aria-label="Secciones">
-        <button type="button" class="tab-btn active" data-tab="marcaje">Marcaje</button>
-        <button type="button" class="tab-btn" data-tab="registros">Mis registros</button>
-        <button type="button" id="admin-tab-btn" class="tab-btn hidden" data-tab="admin">
-          Administración
-        </button>
-        <button type="button" id="superadmin-tab-btn" class="tab-btn superadmin-only hidden" data-tab="superadmin">
-          Empresas (SaaS)
-        </button>
-      </nav>
-
-      <!-- Tab: Marcaje -->
-      <div id="tab-marcaje" class="tab-panel">
-        <h3>Registro con prueba de vida</h3>
-        <p id="geo-status" class="status-text">Verificando ubicación...</p>
-
-        <div class="camera-box">
-          <video id="video" playsinline muted></video>
-          <canvas id="overlay" class="hidden"></canvas>
-        </div>
-
-        <p id="liveness-status" class="status-text">
-          Inicia la cámara y parpadea para validar.
-        </p>
-
-        <div class="actions">
-          <button type="button" id="start-camera-btn" class="btn btn-secondary">
-            Activar cámara
-          </button>
-          <button type="button" id="mark-in-btn" class="btn btn-primary" disabled>
-            Marcar entrada
-          </button>
-          <button type="button" id="mark-out-btn" class="btn btn-outline" disabled>
-            Marcar salida
-          </button>
+      <div class="form-group">
+        <label for="password">Contraseña:</label>
+        <div class="input-password-wrapper">
+          <input type="password" id="password" autocomplete="new-password" />
+          <button type="button" class="btn-ver-pass" id="btn-ojo" aria-label="Mostrar contraseña">👁️</button>
         </div>
       </div>
 
-      <!-- Tab: Registros -->
-      <div id="tab-registros" class="tab-panel hidden">
-        <div class="panel-top">
-          <h3>Registros</h3>
-          <div class="actions">
-            <button type="button" id="export-csv-btn" class="btn btn-secondary">
-              Exportar CSV
-            </button>
-            <button type="button" id="print-btn" class="btn btn-outline">
-              Imprimir
-            </button>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Empleado</th>
-                <th>Cédula</th>
-                <th>Entrada</th>
-                <th>Salida</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody id="registros-tbody"></tbody>
-          </table>
-        </div>
+      <button type="button" id="btn-login">Ingresar</button>
+      <p id="msg-login" class="error"></p>
+    </div>
+
+    <!-- PANEL EMPLEADO -->
+    <div id="pantalla-usuario" class="pantalla">
+      <h2>👤 Panel de Empleado</h2>
+      <div class="info-box">
+        Bienvenido, <strong id="nombre-user"></strong>
+        <div id="user-slogan" class="user-slogan"></div>
+      </div>
+      <div id="bloque-instalacion-o-slogan" class="install-slot"></div>
+
+      <div class="titulo-con-boton">
+        <h3>📍 Registrar Jornada</h3>
+        <button type="button" class="btn-cambiar-pass" id="btn-modal-pass-user">🔑 Cambiar Contraseña</button>
+      </div>
+      <p class="help-text">
+        GPS obligatorio para todos los registros. Cámara con validación facial obligatoria para Entrada y Salida.
+      </p>
+
+      <div class="grid-4">
+        <button type="button" class="btn-success" data-tipo="entrada">✅ Entrada</button>
+        <button type="button" class="btn-warning" data-tipo="comida-in">🍽️ Comida In</button>
+        <button type="button" class="btn-info" data-tipo="comida-out">☕ Comida Out</button>
+        <button type="button" class="btn-danger" data-tipo="salida">🚪 Salida</button>
       </div>
 
-      <!-- Tab: Administración de empresa -->
-      <div id="tab-admin" class="tab-panel hidden">
-        <h3>Configuración de empresa</h3>
-        <form id="empresa-config-form" class="grid-form">
-          <div class="field">
-            <label for="cfg-nombre">Nombre comercial</label>
-            <input id="cfg-nombre" type="text" required />
+      <h3>📊 Mi Registro de Hoy</h3>
+      <div id="mi-registro-hoy"><p class="loading">Cargando...</p></div>
+
+      <button type="button" class="btn-secondary btn-logout" data-logout>Cerrar Sesión</button>
+      <p id="msg-user" class="exito"></p>
+    </div>
+
+    <!-- PANEL ADMIN / SUPERADMIN -->
+    <div id="pantalla-admin" class="pantalla">
+      <h2>⚙️ Panel de Administración</h2>
+      <div class="info-box admin-topbar">
+        <span>Administrador: <strong id="nombre-admin"></strong></span>
+        <button type="button" class="btn-cambiar-pass-admin" id="btn-modal-pass-admin">🔑 Cambiar Contraseña</button>
+      </div>
+
+      <div class="nav-tabs">
+        <div class="nav-tab activa" data-sec="sec-empleados">👥 Empleados</div>
+        <div class="nav-tab" data-sec="sec-asistencias">📊 Asistencias</div>
+        <div class="nav-tab" data-sec="sec-turnos">🕐 Turnos</div>
+        <div class="nav-tab" data-sec="sec-empresa">🏢 Empresa</div>
+        <div class="nav-tab superadmin-only hidden" data-sec="sec-empresas-saas">🌐 Empresas (SaaS)</div>
+      </div>
+
+      <!-- Empleados -->
+      <div id="sec-empleados" class="seccion-admin activa">
+        <h3>➕ Registrar Nuevo Empleado</h3>
+        <div class="grid-2">
+          <div class="form-group"><label>Usuario:</label><input type="text" id="emp-usuario" autocomplete="off" /></div>
+          <div class="form-group"><label>Contraseña:</label><input type="password" id="emp-password" autocomplete="new-password" /></div>
+          <div class="form-group"><label>Nombre y Apellido:</label><input type="text" id="emp-nombre" /></div>
+          <div class="form-group"><label>Cédula (único):</label><input type="text" id="emp-cedula" autocomplete="off" /></div>
+          <div class="form-group"><label>Área:</label><input type="text" id="emp-area" /></div>
+          <div class="form-group"><label>Cargo:</label><input type="text" id="emp-cargo" /></div>
+          <div class="form-group">
+            <label>Perfil:</label>
+            <select id="emp-perfil">
+              <option value="usuario">Usuario</option>
+              <option value="admin">Administrador</option>
+            </select>
           </div>
-          <div class="field">
-            <label for="cfg-lat">Latitud</label>
-            <input id="cfg-lat" type="number" step="any" required />
+          <div class="form-group"><label>🕐 Turno Asignado:</label><select id="emp-turnoId"><option value="">-- Sin turno --</option></select></div>
+        </div>
+        <button type="button" class="btn-success" id="btn-crear-empleado">💾 Guardar Empleado</button>
+        <p id="msg-crear" class="exito"></p>
+
+        <h3>📋 Lista de Empleados</h3>
+        <div class="barra-acciones-personal">
+          <button type="button" id="btn-cargar-empleados">🔄 Actualizar Lista</button>
+        </div>
+        <div id="tabla-empleados"><p class="loading">Haz clic en "Actualizar Lista" para cargar</p></div>
+      </div>
+
+      <!-- Asistencias -->
+      <div id="sec-asistencias" class="seccion-admin">
+        <h3>📊 Registros de Asistencia</h3>
+        <div class="filtros-container grid-2">
+          <div class="form-group">
+            <label>👤 Trabajador:</label>
+            <select id="filtro-trabajador"><option value="todos">Todos los trabajadores</option></select>
           </div>
-          <div class="field">
-            <label for="cfg-lng">Longitud</label>
-            <input id="cfg-lng" type="number" step="any" required />
+          <div class="form-group"><label>📅 Desde:</label><input type="date" id="filtro-desde" /></div>
+          <div class="form-group"><label>📅 Hasta:</label><input type="date" id="filtro-hasta" /></div>
+          <div class="form-group align-end">
+            <button type="button" class="btn-success" id="btn-filtrar-asistencias">🔍 Buscar</button>
           </div>
-          <div class="field">
-            <label for="cfg-radio">Radio geocerca (metros)</label>
-            <input id="cfg-radio" type="number" min="10" step="1" value="100" required />
+        </div>
+        <div class="barra-acciones-personal">
+          <button type="button" id="btn-cargar-asistencias">🔄 Cargar Todos</button>
+          <button type="button" class="btn-success" id="btn-export-csv">📥 Exportar CSV</button>
+          <button type="button" class="btn-info" id="btn-print-asistencias">🖨️ Imprimir</button>
+        </div>
+        <div id="tabla-asistencias"><p class="loading">Haz clic en "Cargar Todos" para ver</p></div>
+      </div>
+
+      <!-- Turnos -->
+      <div id="sec-turnos" class="seccion-admin">
+        <h3>➕ Crear Turno</h3>
+        <div class="grid-2">
+          <div class="form-group"><label>Nombre del Turno:</label><input type="text" id="turno-nombre" /></div>
+          <div class="form-group"><label>Tolerancia (min):</label><input type="number" min="0" max="60" id="turno-tolerancia" value="15" /></div>
+          <div class="form-group"><label>⏰ Entrada:</label><input type="time" id="turno-entrada" value="08:00" /></div>
+          <div class="form-group"><label>⏰ Salida:</label><input type="time" id="turno-salida" value="17:00" /></div>
+        </div>
+        <button type="button" class="btn-success" id="btn-crear-turno">💾 Guardar Turno</button>
+        <p id="msg-turno" class="exito"></p>
+        <h3>📋 Turnos Configurados</h3>
+        <div id="tabla-turnos"></div>
+      </div>
+
+      <!-- Empresa (geocerca + mapa) -->
+      <div id="sec-empresa" class="seccion-admin">
+        <h3>🏢 Datos de la Empresa</h3>
+        <div class="grid-2">
+          <div class="form-group"><label>Nombre:</label><input type="text" id="empresa-nombre" /></div>
+          <div class="form-group"><label>Dirección:</label><input type="text" id="empresa-direccion" /></div>
+        </div>
+        <div class="form-group">
+          <label>Slogan o Nota:</label>
+          <textarea id="empresa-slogan"></textarea>
+        </div>
+        <div class="grid-2">
+          <div class="form-group"><label>Latitud:</label><input type="number" step="any" id="empresa-latitud" /></div>
+          <div class="form-group"><label>Longitud:</label><input type="number" step="any" id="empresa-longitud" /></div>
+          <div class="form-group"><label>Radio geocerca (m):</label><input type="number" min="10" id="empresa-radio" value="100" /></div>
+          <div class="form-group"><label>Tipos empleado (coma):</label><input type="text" id="empresa-tipos" value="admin, usuario, supervisor" /></div>
+        </div>
+        <div id="mapa-empresa"></div>
+        <button type="button" class="btn-success" id="btn-guardar-empresa">💾 Guardar Datos de la Empresa</button>
+        <p id="msg-empresa" class="exito"></p>
+      </div>
+
+      <!-- SuperAdmin: Empresas SaaS -->
+      <div id="sec-empresas-saas" class="seccion-admin superadmin-only hidden">
+        <h3>🌐 Creación y mantenimiento de empresas</h3>
+        <form id="superadmin-empresa-form" class="grid-2">
+          <div class="form-group"><label>ID Empresa:</label><input type="text" id="sa-empresa-id" required /></div>
+          <div class="form-group"><label>Nombre comercial:</label><input type="text" id="sa-nombre" required /></div>
+          <div class="form-group"><label>Latitud:</label><input type="number" step="any" id="sa-lat" required /></div>
+          <div class="form-group"><label>Longitud:</label><input type="number" step="any" id="sa-lng" required /></div>
+          <div class="form-group"><label>Radio (m):</label><input type="number" min="10" id="sa-radio" value="100" required /></div>
+          <div class="form-group"><label>Tipos empleado:</label><input type="text" id="sa-tipos" value="admin, usuario, supervisor" /></div>
+          <div class="form-group full-span">
+            <label><input type="checkbox" id="sa-uso-indefinido" checked /> Uso indefinido (sin fecha de vencimiento)</label>
           </div>
-          <div class="field full">
-            <label for="cfg-tipos">Tipos de empleado (separados por coma)</label>
-            <input id="cfg-tipos" type="text" placeholder="admin, usuario, supervisor" />
+          <div class="form-group full-span hidden" id="sa-fecha-demo-wrap">
+            <label>Fecha fin demo:</label><input type="date" id="sa-fecha-fin-demo" />
           </div>
-          <div class="full">
-            <button type="submit" class="btn btn-primary">Guardar geocerca</button>
+          <div class="form-group"><label>Correo admin:</label><input type="email" id="sa-admin-email" /></div>
+          <div class="form-group"><label>Contraseña inicial:</label><input type="password" id="sa-admin-password" minlength="6" /></div>
+          <div class="full-span actions-row">
+            <button type="submit" id="sa-save-btn" class="btn-success">Guardar empresa</button>
+            <button type="button" id="sa-reset-btn" class="btn-secondary">Limpiar</button>
           </div>
+          <p id="sa-status" class="exito full-span"></p>
         </form>
+        <div id="sa-empresas-tbody-wrap"></div>
       </div>
 
-      <!-- Tab: SuperAdmin (crear / editar empresas) -->
-      <div id="tab-superadmin" class="tab-panel superadmin-only hidden">
-        <h3>Creación y mantenimiento de empresas</h3>
-        <form id="superadmin-empresa-form" class="grid-form">
-          <div class="field">
-            <label for="sa-empresa-id">ID Empresa (slug único)</label>
-            <input id="sa-empresa-id" type="text" placeholder="kokopan-bna" required />
-          </div>
-          <div class="field">
-            <label for="sa-nombre">Nombre comercial</label>
-            <input id="sa-nombre" type="text" placeholder="KokoPan" required />
-          </div>
-          <div class="field">
-            <label for="sa-lat">Latitud</label>
-            <input id="sa-lat" type="number" step="any" required />
-          </div>
-          <div class="field">
-            <label for="sa-lng">Longitud</label>
-            <input id="sa-lng" type="number" step="any" required />
-          </div>
-          <div class="field">
-            <label for="sa-radio">Radio geocerca (metros)</label>
-            <input id="sa-radio" type="number" min="10" value="100" required />
-          </div>
-          <div class="field">
-            <label for="sa-tipos">Tipos de empleado (separados por coma)</label>
-            <input id="sa-tipos" type="text" value="admin, usuario, supervisor" />
-          </div>
-          <div class="field full check-row">
-            <label class="checkbox-label">
-              <input id="sa-uso-indefinido" type="checkbox" checked />
-              Uso indefinido (sin fecha de vencimiento / demo)
-            </label>
-          </div>
-          <div id="sa-fecha-demo-wrap" class="field full hidden">
-            <label for="sa-fecha-fin-demo">Fecha fin demo</label>
-            <input id="sa-fecha-fin-demo" type="date" />
-          </div>
-          <div class="field">
-            <label for="sa-admin-nombre">Nombre admin de empresa</label>
-            <input id="sa-admin-nombre" type="text" placeholder="Admin KokoPan" />
-          </div>
-          <div class="field">
-            <label for="sa-admin-cedula">Cédula admin (acceso)</label>
-            <input id="sa-admin-cedula" type="text" placeholder="12345678" />
-          </div>
-          <div class="field">
-            <label for="sa-admin-email">Correo acceso empresa/admin (opcional)</label>
-            <input id="sa-admin-email" type="email" placeholder="admin@empresa.com" />
-          </div>
-          <div class="field">
-            <label for="sa-admin-password">Contraseña inicial (opcional)</label>
-            <input id="sa-admin-password" type="password" minlength="6" placeholder="Mínimo 6 caracteres" />
-          </div>
-          <div class="full actions">
-            <button type="submit" id="sa-save-btn" class="btn btn-primary">Guardar empresa</button>
-            <button type="button" id="sa-reset-btn" class="btn btn-outline">Limpiar formulario</button>
-          </div>
-          <p id="sa-status" class="status-text full"></p>
-        </form>
+      <button type="button" class="btn-secondary btn-logout" data-logout>Cerrar Sesión</button>
+    </div>
 
-        <div class="table-wrap" style="margin-top: 20px;">
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Empresa</th>
-                <th>Vigencia</th>
-                <th>Fin demo</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="sa-empresas-tbody"></tbody>
-          </table>
+    <!-- MODAL CÁMARA + LIVENESS -->
+    <div id="modal-camara" class="modal">
+      <div class="modal-content">
+        <h3>📷 Capturar Foto</h3>
+        <div class="camara-stage">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlay-facial"></canvas>
+        </div>
+        <canvas id="canvas" class="hidden"></canvas>
+        <img id="foto-preview" class="hidden" alt="Vista previa" />
+        <div class="liveness-panel" id="liveness-panel">
+          <div class="liveness-estado" id="liveness-estado">⏳ Iniciando validación facial...</div>
+          <div class="liveness-checks">
+            <div id="chk-rostro" class="fail">❌ 1 solo rostro</div>
+            <div id="chk-tamano" class="fail">❌ Tamaño encuadre</div>
+            <div id="chk-centrado" class="fail">❌ Centrado y estable</div>
+            <div id="chk-parpadeo" class="fail">❌ Parpadeo en vivo</div>
+          </div>
+        </div>
+        <p id="msg-camara" class="error"></p>
+        <div class="modal-buttons">
+          <button type="button" id="btn-capturar" disabled>📸 Capturar</button>
+          <button type="button" id="btn-cancelar-foto" class="btn-secondary">❌ Cancelar</button>
+        </div>
+        <div class="modal-buttons hidden" id="btns-confirmar">
+          <button type="button" id="btn-confirmar-foto" class="btn-success" disabled>✅ Usar Foto</button>
+          <button type="button" id="btn-retomar-foto" class="btn-warning">🔄 Retomar</button>
         </div>
       </div>
-    </section>
-  </main>
+    </div>
+  </div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>
