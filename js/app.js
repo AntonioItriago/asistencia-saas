@@ -1,7 +1,9 @@
 import {
   signInWithEmailAndPassword,
   signOut,
-  onAuthStateChanged
+  onAuthStateChanged,
+  setPersistence,
+  browserSessionPersistence
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   doc,
@@ -265,46 +267,34 @@ async function abrirSesion(profile, authUser = null) {
   }
 
   const esAdmin = rol === "admin" || esSuperAdmin;
-  document
-    .querySelectorAll(".superadmin-only")
-    .forEach((el) => el.classList.toggle("hidden", !esSuperAdmin));
+document
+  .querySelectorAll(".superadmin-only")
+  .forEach((el) => el.classList.toggle("hidden", !esSuperAdmin));
+document
+  .querySelectorAll(".tenant-only")
+  .forEach((el) => el.classList.toggle("hidden", esSuperAdmin));
 
-  if (esAdmin) {
-    if ($("nombre-admin")) {
-      $("nombre-admin").textContent =
-        profile.nombre || profile.cedula || authUser?.email || "Admin";
-    }
-    if ($("empresa-nombre")) $("empresa-nombre").value = currentEmpresa.nombre || "";
-    if ($("empresa-direccion")) $("empresa-direccion").value = currentEmpresa.direccion || "";
-    if ($("empresa-slogan")) $("empresa-slogan").value = currentEmpresa.slogan || "";
-    if ($("empresa-latitud")) $("empresa-latitud").value = lat ?? "";
-    if ($("empresa-longitud")) $("empresa-longitud").value = lng ?? "";
-    if ($("empresa-radio")) $("empresa-radio").value = radio;
-    if ($("empresa-tipos")) $("empresa-tipos").value = tipos.join(", ");
-
-    mostrarPantalla("pantalla-admin");
-    if (esSuperAdmin && !empresaId) {
-      activarSeccionAdmin("sec-empresas-saas");
-    } else {
-      activarSeccionAdmin("sec-empleados");
-      if (empresaId) await cargarTurnosEnSelects();
-    }
-  } else {
-    if ($("nombre-user")) {
-      $("nombre-user").textContent = profile.nombre || profile.cedula || "Empleado";
-    }
-    if ($("user-slogan")) {
-      $("user-slogan").textContent = currentEmpresa.slogan ? `"${currentEmpresa.slogan}"` : "";
-    }
-    mostrarPantalla("pantalla-usuario");
-    if (empresaId) await cargarMiRegistroHoy();
+if (esAdmin) {
+  if ($("nombre-admin")) {
+    $("nombre-admin").textContent =
+      profile.nombre || profile.cedula || authUser?.email || "Admin";
   }
+  mostrarPantalla("pantalla-admin");
+  if (esSuperAdmin) {
+    activarSeccionAdmin("sec-empresas-saas");
+  } else {
+    activarSeccionAdmin("sec-empleados");
+    if (empresaId) await cargarTurnosEnSelects();
+  }
+}
 }
 
 $("btn-login")?.addEventListener("click", async () => {
   const usuario = ($("usuario")?.value || "").trim();
   const password = $("password")?.value || "";
   const msg = $("msg-login");
+  await setPersistence(auth, browserSessionPersistence);
+await signInWithEmailAndPassword(auth, usuario.toLowerCase(), password);
   if (msg) msg.textContent = "";
 
   if (!usuario || !password) {

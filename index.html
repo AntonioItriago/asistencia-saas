@@ -74,12 +74,12 @@
       </div>
 
       <div class="nav-tabs">
-        <div class="nav-tab activa" data-sec="sec-empleados">👥 Empleados</div>
-        <div class="nav-tab" data-sec="sec-asistencias">📊 Asistencias</div>
-        <div class="nav-tab" data-sec="sec-turnos">🕐 Turnos</div>
-        <div class="nav-tab" data-sec="sec-empresa">🏢 Empresa</div>
-        <div class="nav-tab superadmin-only hidden" data-sec="sec-empresas-saas">🌐 Empresas (SaaS)</div>
-      </div>
+  <div class="nav-tab activa tenant-only" data-sec="sec-empleados">👥 Empleados</div>
+  <div class="nav-tab tenant-only" data-sec="sec-asistencias">📊 Asistencias</div>
+  <div class="nav-tab tenant-only" data-sec="sec-turnos">🕐 Turnos</div>
+  <div class="nav-tab tenant-only" data-sec="sec-empresa">🏢 Empresa</div>
+  <div class="nav-tab superadmin-only hidden" data-sec="sec-empresas-saas">🌐 Empresas (SaaS)</div>
+</div>
 
       <!-- Empleados -->
       <div id="sec-empleados" class="seccion-admin activa">
@@ -173,26 +173,57 @@
       <div id="sec-empresas-saas" class="seccion-admin superadmin-only hidden">
         <h3>🌐 Creación y mantenimiento de empresas</h3>
         <form id="superadmin-empresa-form" class="grid-2">
-          <div class="form-group"><label>ID Empresa:</label><input type="text" id="sa-empresa-id" required /></div>
-          <div class="form-group"><label>Nombre comercial:</label><input type="text" id="sa-nombre" required /></div>
-          <div class="form-group"><label>Latitud:</label><input type="number" step="any" id="sa-lat" required /></div>
-          <div class="form-group"><label>Longitud:</label><input type="number" step="any" id="sa-lng" required /></div>
-          <div class="form-group"><label>Radio (m):</label><input type="number" min="10" id="sa-radio" value="100" required /></div>
-          <div class="form-group"><label>Tipos empleado:</label><input type="text" id="sa-tipos" value="admin, usuario, supervisor" /></div>
-          <div class="form-group full-span">
-            <label><input type="checkbox" id="sa-uso-indefinido" checked /> Uso indefinido (sin fecha de vencimiento)</label>
-          </div>
-          <div class="form-group full-span hidden" id="sa-fecha-demo-wrap">
-            <label>Fecha fin demo:</label><input type="date" id="sa-fecha-fin-demo" />
-          </div>
-          <div class="form-group"><label>Correo admin:</label><input type="email" id="sa-admin-email" /></div>
-          <div class="form-group"><label>Contraseña inicial:</label><input type="password" id="sa-admin-password" minlength="6" /></div>
-          <div class="full-span actions-row">
-            <button type="submit" id="sa-save-btn" class="btn-success">Guardar empresa</button>
-            <button type="button" id="sa-reset-btn" class="btn-secondary">Limpiar</button>
-          </div>
-          <p id="sa-status" class="exito full-span"></p>
-        </form>
+  <div class="form-group">
+    <label for="sa-empresa-id">ID Empresa:</label>
+    <input type="text" id="sa-empresa-id" placeholder="ej. kokopan-bna" required />
+  </div>
+  <div class="form-group">
+    <label for="sa-nombre">Nombre comercial:</label>
+    <input type="text" id="sa-nombre" placeholder="Ej. KokoPan" required />
+  </div>
+  <div class="form-group">
+    <label for="sa-fecha-compra">Fecha de compra:</label>
+    <input type="date" id="sa-fecha-compra" required />
+  </div>
+  <div class="form-group" style="display:flex;align-items:center;padding-top:22px;">
+    <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+      <input type="checkbox" id="sa-uso-indefinido" checked style="width:auto;" />
+      Uso indefinido (sin fecha de vencimiento)
+    </label>
+  </div>
+  <div class="form-group full-span hidden" id="sa-fecha-demo-wrap">
+    <label for="sa-fecha-fin-demo">Fecha de vencimiento / fin demo:</label>
+    <input type="date" id="sa-fecha-fin-demo" />
+  </div>
+
+  <div class="full-span">
+    <h3 style="margin-top:8px;">👤 Administrador del sistema (obligatorio)</h3>
+  </div>
+  <div class="form-group">
+    <label for="sa-admin-usuario">Usuario:</label>
+    <input type="text" id="sa-admin-usuario" autocomplete="off" required />
+  </div>
+  <div class="form-group">
+    <label for="sa-admin-password">Contraseña:</label>
+    <input type="password" id="sa-admin-password" autocomplete="new-password" minlength="4" required />
+  </div>
+  <div class="form-group">
+    <label for="sa-admin-nombre">Nombre y Apellido:</label>
+    <input type="text" id="sa-admin-nombre" required />
+  </div>
+  <div class="form-group">
+    <label for="sa-admin-cedula">Cédula (único):</label>
+    <input type="text" id="sa-admin-cedula" autocomplete="off" required />
+  </div>
+
+  <div class="full-span actions-row">
+    <button type="submit" id="sa-save-btn" class="btn-success">Guardar empresa</button>
+    <button type="button" id="sa-reset-btn" class="btn-secondary">Limpiar</button>
+  </div>
+  <p id="sa-status" class="exito full-span"></p>
+</form>
+
+<div id="sa-empresas-tbody-wrap" style="margin-top:16px;"></div>
         <div id="sa-empresas-tbody-wrap"></div>
       </div>
 
