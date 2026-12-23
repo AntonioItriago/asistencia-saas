@@ -59,6 +59,13 @@ function normalizarCedula(val) {
   return String(val || "").replace(/[^0-9a-zA-Z]/g, "").trim();
 }
 
+function normalizarRol(rol) {
+  if (Array.isArray(rol)) {
+    return String(rol[0] || "usuario").toLowerCase().trim();
+  }
+  return String(rol || "usuario").toLowerCase().trim();
+}
+
 function fechaCaracas() {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Caracas",
@@ -79,7 +86,11 @@ function getEmpresaCoords(emp) {
   const lat = emp?.ubicacion?.latitude ?? emp?.lat;
   const lng = emp?.ubicacion?.longitude ?? emp?.lng;
   const radio = Number(emp?.radioholgura ?? emp?.radioMetros ?? 100);
-  return { lat, lng, radio };
+  return {
+    lat: Number.isFinite(Number(lat)) ? Number(lat) : null,
+    lng: Number.isFinite(Number(lng)) ? Number(lng) : null,
+    radio: Number.isFinite(radio) && radio > 0 ? radio : 100
+  };
 }
 
 function estaDemoVencida(emp) {
@@ -120,7 +131,7 @@ function renderMapaEmpresa(lat, lng, radio) {
 
   const latNum = Number.isFinite(Number(lat)) ? Number(lat) : 10.4806;
   const lngNum = Number.isFinite(Number(lng)) ? Number(lng) : -66.9036;
-  const radioNum = Number(radio) || 100;
+  const radioNum = Number.isFinite(Number(radio)) && Number(radio) > 0 ? Number(radio) : 100;
 
   if (!mapaEmpresa) {
     mapaEmpresa = L.map("mapa-empresa").setView([latNum, lngNum], 16);
@@ -133,8 +144,8 @@ function renderMapaEmpresa(lat, lng, radio) {
     circuloGeocerca = L.circle([latNum, lngNum], { radius: radioNum }).addTo(mapaEmpresa);
 
     const syncCoords = (pos) => {
-      $("empresa-latitud").value = pos.lat.toFixed(7);
-      $("empresa-longitud").value = pos.lng.toFixed(7);
+      if ($("empresa-latitud")) $("empresa-latitud").value = pos.lat.toFixed(7);
+      if ($("empresa-longitud")) $("empresa-longitud").value = pos.lng.toFixed(7);
       circuloGeocerca?.setLatLng(pos);
     };
 
@@ -152,14 +163,14 @@ function renderMapaEmpresa(lat, lng, radio) {
   setTimeout(() => mapaEmpresa?.invalidateSize(), 200);
 }
 
-$("empresa-latitud")?.addEventListener("change", () => {
-  renderMapaEmpresa($("empresa-latitud").value, $("empresa-longitud").value, $("empresa-radio").value);
-});
-$("empresa-longitud")?.addEventListener("change", () => {
-  renderMapaEmpresa($("empresa-latitud").value, $("empresa-longitud").value, $("empresa-radio").value);
-});
-$("empresa-radio")?.addEventListener("change", () => {
-  renderMapaEmpresa($("empresa-latitud").value, $("empresa-longitud").value, $("empresa-radio").value);
+["empresa-latitud", "empresa-longitud", "empresa-radio"].forEach((id) => {
+  $(id)?.addEventListener("change", () => {
+    renderMapaEmpresa(
+      $("empresa-latitud")?.value,
+      $("empresa-longitud")?.value,
+      $("empresa-radio")?.value
+    );
+  });
 });
 
 // ==================== LOGIN Y NAVEGACIÓN ====================
@@ -203,52 +214,90 @@ document.querySelectorAll(".nav-tab").forEach((tab) => {
 });
 
 async function abrirSesion(profile, authUser = null) {
-  const empSnap = await getDoc(doc(db, "empresas", profile.empresaId));
-  currentEmpresa = empSnap.exists()
-    ? empSnap.data()
-    : { nombre: "Control de Asistencia", radioholgura: 100, usoIndefinido: true };
+  const rol = normalizarRol(profile?.rol);
+  const esSuperAdmin = Boolean(authUser && rol === "superadmin");
+  const empresaId = typeof profile?.empresaId === "string" ? profile.empresaId.trim() : "";
 
-  const esSuperAdmin = Boolean(authUser && profile.rol === "superadmin");
+  currentEmpresa = {
+    nombre: "Control de Asistencia",
+    radioholgura: 100,
+    usoIndefinido: true
+  };
+
+  if (empresaId) {
+    try {
+      const empSnap = await getDoc(doc(db, "empresas", empresaId));
+      if (empSnap.exists()) {
+        currentEmpresa = { id: empSnap.id, ...empSnap.data() };
+      }
+    } catch (err) {
+      console.warn("No se pudo cargar la empresa:", err);
+    }
+  }
+
   if (!esSuperAdmin && estaDemoVencida(currentEmpresa)) {
     sessionStorage.removeItem(SESSION_KEY);
     if (authUser) await signOut(auth);
-    $("msg-login").textContent = "El período demo de esta empresa ha finalizado.";
+    if ($("msg-login")) $("msg-login").textContent = "El período demo de esta empresa ha finalizado.";
+    mostrarPantalla("pantalla-login");
     return;
   }
 
-  currentProfile = profile;
-  currentUser = authUser || { uid: profile.uid || profile.id || `cedula_${profile.cedula}` };
+  currentProfile = {
+    ...profile,
+    empresaId,
+    rol
+  };
+  currentUser = authUser || {
+    uid: profile.uid || profile.id || `cedula_${normalizarCedula(profile.cedula)}`
+  };
 
   const { lat, lng, radio } = getEmpresaCoords(currentEmpresa);
   const tipos = Array.isArray(currentEmpresa.tiposEmpleado)
     ? currentEmpresa.tiposEmpleado
     : ["admin", "usuario", "supervisor"];
 
-  if (currentEmpresa.nombre) $("login-titulo").textContent = `🏢 ${currentEmpresa.nombre}`;
-  if (currentEmpresa.direccion) $("login-direccion").textContent = currentEmpresa.direccion;
+  if (currentEmpresa.nombre && $("login-titulo")) {
+    $("login-titulo").textContent = `🏢 ${currentEmpresa.nombre}`;
+  }
+  if (currentEmpresa.direccion && $("login-direccion")) {
+    $("login-direccion").textContent = currentEmpresa.direccion;
+  }
 
-  const esAdmin = profile.rol === "admin" || esSuperAdmin;
+  const esAdmin = rol === "admin" || esSuperAdmin;
   document
     .querySelectorAll(".superadmin-only")
     .forEach((el) => el.classList.toggle("hidden", !esSuperAdmin));
 
   if (esAdmin) {
-    $("nombre-admin").textContent = profile.nombre || profile.cedula || authUser?.email || "Admin";
-    $("empresa-nombre").value = currentEmpresa.nombre || "";
-    $("empresa-direccion").value = currentEmpresa.direccion || "";
-    $("empresa-slogan").value = currentEmpresa.slogan || "";
-    $("empresa-latitud").value = lat ?? "";
-    $("empresa-longitud").value = lng ?? "";
-    $("empresa-radio").value = radio;
-    $("empresa-tipos").value = tipos.join(", ");
+    if ($("nombre-admin")) {
+      $("nombre-admin").textContent =
+        profile.nombre || profile.cedula || authUser?.email || "Admin";
+    }
+    if ($("empresa-nombre")) $("empresa-nombre").value = currentEmpresa.nombre || "";
+    if ($("empresa-direccion")) $("empresa-direccion").value = currentEmpresa.direccion || "";
+    if ($("empresa-slogan")) $("empresa-slogan").value = currentEmpresa.slogan || "";
+    if ($("empresa-latitud")) $("empresa-latitud").value = lat ?? "";
+    if ($("empresa-longitud")) $("empresa-longitud").value = lng ?? "";
+    if ($("empresa-radio")) $("empresa-radio").value = radio;
+    if ($("empresa-tipos")) $("empresa-tipos").value = tipos.join(", ");
+
     mostrarPantalla("pantalla-admin");
-    activarSeccionAdmin("sec-empleados");
-    await cargarTurnosEnSelects();
+    if (esSuperAdmin && !empresaId) {
+      activarSeccionAdmin("sec-empresas-saas");
+    } else {
+      activarSeccionAdmin("sec-empleados");
+      if (empresaId) await cargarTurnosEnSelects();
+    }
   } else {
-    $("nombre-user").textContent = profile.nombre || profile.cedula || "Empleado";
-    $("user-slogan").textContent = currentEmpresa.slogan ? `"${currentEmpresa.slogan}"` : "";
+    if ($("nombre-user")) {
+      $("nombre-user").textContent = profile.nombre || profile.cedula || "Empleado";
+    }
+    if ($("user-slogan")) {
+      $("user-slogan").textContent = currentEmpresa.slogan ? `"${currentEmpresa.slogan}"` : "";
+    }
     mostrarPantalla("pantalla-usuario");
-    await cargarMiRegistroHoy();
+    if (empresaId) await cargarMiRegistroHoy();
   }
 }
 
@@ -256,14 +305,14 @@ $("btn-login")?.addEventListener("click", async () => {
   const usuario = ($("usuario")?.value || "").trim();
   const password = $("password")?.value || "";
   const msg = $("msg-login");
-  msg.textContent = "";
+  if (msg) msg.textContent = "";
 
   if (!usuario || !password) {
-    msg.textContent = "Completa usuario y contraseña.";
+    if (msg) msg.textContent = "Completa usuario y contraseña.";
     return;
   }
 
-  $("btn-login").disabled = true;
+  if ($("btn-login")) $("btn-login").disabled = true;
   try {
     if (usuario.includes("@")) {
       await signInWithEmailAndPassword(auth, usuario.toLowerCase(), password);
@@ -274,27 +323,28 @@ $("btn-login")?.addEventListener("click", async () => {
     const q = query(collection(db, "empleados"), where("cedula", "==", cedula), limit(1));
     const snap = await getDocs(q);
     if (snap.empty) {
-      msg.textContent = "Credenciales inválidas.";
+      if (msg) msg.textContent = "Credenciales inválidas.";
       return;
     }
 
     const d = snap.docs[0];
     const profile = { id: d.id, ...d.data() };
     if (profile.activo === false) {
-      msg.textContent = "Usuario inactivo.";
+      if (msg) msg.textContent = "Usuario inactivo.";
       return;
     }
     if (profile.clave && profile.clave !== password) {
-      msg.textContent = "Credenciales inválidas.";
+      if (msg) msg.textContent = "Credenciales inválidas.";
       return;
     }
 
     sessionStorage.setItem(SESSION_KEY, JSON.stringify({ cedula: profile.cedula }));
     await abrirSesion(profile, null);
   } catch (err) {
-    msg.textContent = "No se pudo iniciar sesión.";
+    console.error("Error de login:", err);
+    if (msg) msg.textContent = "No se pudo iniciar sesión.";
   } finally {
-    $("btn-login").disabled = false;
+    if ($("btn-login")) $("btn-login").disabled = false;
   }
 });
 
@@ -339,20 +389,20 @@ function cerrarCamara() {
 
 async function abrirModalCamara() {
   cerrarCamara();
-  $("msg-camara").textContent = "";
-  $("foto-preview").classList.add("hidden");
-  $("btns-confirmar").classList.add("hidden");
+  if ($("msg-camara")) $("msg-camara").textContent = "";
+  $("foto-preview")?.classList.add("hidden");
+  $("btns-confirmar")?.classList.add("hidden");
   document.querySelector(".camara-stage")?.classList.remove("hidden");
   $("liveness-panel")?.classList.remove("hidden");
-  $("btn-capturar").classList.remove("hidden");
-  $("btn-capturar").disabled = true;
-  $("btn-confirmar-foto").disabled = true;
+  $("btn-capturar")?.classList.remove("hidden");
+  if ($("btn-capturar")) $("btn-capturar").disabled = true;
+  if ($("btn-confirmar-foto")) $("btn-confirmar-foto").disabled = true;
 
   setCheck("chk-rostro", false, "1 solo rostro");
   setCheck("chk-tamano", false, "Tamaño encuadre");
   setCheck("chk-centrado", false, "Centrado y estable");
   setCheck("chk-parpadeo", false, "Parpadeo en vivo");
-  $("liveness-estado").textContent = "⏳ Iniciando cámara y validación facial...";
+  if ($("liveness-estado")) $("liveness-estado").textContent = "⏳ Iniciando cámara y validación facial...";
 
   streamCamara = await navigator.mediaDevices.getUserMedia({
     video: { facingMode: "user" },
@@ -361,13 +411,13 @@ async function abrirModalCamara() {
   const video = $("video");
   video.srcObject = streamCamara;
   await video.play();
-  $("modal-camara").style.display = "block";
+  if ($("modal-camara")) $("modal-camara").style.display = "block";
 
   startLivenessLoop({
     video,
     canvas: $("overlay-facial"),
     onStatus: (msg) => {
-      $("liveness-estado").textContent = msg;
+      if ($("liveness-estado")) $("liveness-estado").textContent = msg;
       if (msg.toLowerCase().includes("rostro")) setCheck("chk-rostro", true, "1 solo rostro");
       if (msg.toLowerCase().includes("parpadeo") || msg.toLowerCase().includes("valid")) {
         setCheck("chk-parpadeo", true, "Parpadeo OK");
@@ -381,47 +431,59 @@ async function abrirModalCamara() {
       setCheck("chk-tamano", livenessOk, "Encuadre OK");
       setCheck("chk-centrado", livenessOk, "Centrado y estable");
       setCheck("chk-parpadeo", livenessOk, "Parpadeo OK");
-      $("btn-capturar").disabled = !livenessOk;
+      if ($("btn-capturar")) $("btn-capturar").disabled = !livenessOk;
     }
   });
 }
 
 $("btn-capturar")?.addEventListener("click", async () => {
   if (!livenessOk) {
-    $("msg-camara").textContent = "Completa la prueba de vida antes de capturar.";
+    if ($("msg-camara")) $("msg-camara").textContent = "Completa la prueba de vida antes de capturar.";
     return;
   }
   fotoBlobPendiente = await captureCompressedPhoto($("video"), 0.75);
   fotoPreviewUrl = URL.createObjectURL(fotoBlobPendiente);
-  $("foto-preview").src = fotoPreviewUrl;
-  $("foto-preview").classList.remove("hidden");
+  if ($("foto-preview")) {
+    $("foto-preview").src = fotoPreviewUrl;
+    $("foto-preview").classList.remove("hidden");
+  }
   document.querySelector(".camara-stage")?.classList.add("hidden");
   $("liveness-panel")?.classList.add("hidden");
-  $("btn-capturar").classList.add("hidden");
-  $("btns-confirmar").classList.remove("hidden");
-  $("btn-confirmar-foto").disabled = false;
+  $("btn-capturar")?.classList.add("hidden");
+  $("btns-confirmar")?.classList.remove("hidden");
+  if ($("btn-confirmar-foto")) $("btn-confirmar-foto").disabled = false;
 });
 
 $("btn-retomar-foto")?.addEventListener("click", abrirModalCamara);
 $("btn-cancelar-foto")?.addEventListener("click", () => {
   cerrarCamara();
-  $("modal-camara").style.display = "none";
+  if ($("modal-camara")) $("modal-camara").style.display = "none";
 });
 
 $("btn-confirmar-foto")?.addEventListener("click", async () => {
   if (!fotoBlobPendiente) return;
   const blob = fotoBlobPendiente;
-  $("modal-camara").style.display = "none";
+  if ($("modal-camara")) $("modal-camara").style.display = "none";
   await guardarMarcajeFirestore(tipoRegistroActual, coordsGPSActual, blob);
   cerrarCamara();
 });
 
 async function guardarMarcajeFirestore(tipo, coords, fotoBlob) {
   const msg = $("msg-user");
-  msg.textContent = "⏳ Guardando marcaje...";
-  msg.style.color = "#007bff";
+  if (msg) {
+    msg.textContent = "⏳ Guardando marcaje...";
+    msg.style.color = "#007bff";
+  }
 
-  const { lat, lng, radio } = getEmpresaCoords(currentEmpresa);
+  if (!currentProfile?.empresaId) {
+    if (msg) {
+      msg.textContent = "❌ Usuario sin empresa asignada.";
+      msg.style.color = "#dc3545";
+    }
+    return;
+  }
+
+  const { lat, lng } = getEmpresaCoords(currentEmpresa);
   const dist =
     lat != null && lng != null
       ? Math.round(distanciaMetros(coords.latitude, coords.longitude, lat, lng))
@@ -461,8 +523,10 @@ async function guardarMarcajeFirestore(tipo, coords, fotoBlob) {
   if (cfg.foto && fotoUrl) payload[cfg.foto] = fotoUrl;
 
   await addDoc(collection(db, "asistencias"), payload);
-  msg.textContent = `✅ Marcaje (${tipo}) guardado.`;
-  msg.style.color = "#28a745";
+  if (msg) {
+    msg.textContent = `✅ Marcaje (${tipo}) guardado.`;
+    msg.style.color = "#28a745";
+  }
   await cargarMiRegistroHoy();
 }
 
@@ -470,8 +534,10 @@ document.querySelectorAll("[data-tipo]").forEach((btn) => {
   btn.addEventListener("click", async () => {
     const tipo = btn.dataset.tipo;
     const msg = $("msg-user");
-    msg.textContent = "📍 Obteniendo GPS...";
-    msg.style.color = "#007bff";
+    if (msg) {
+      msg.textContent = "📍 Obteniendo GPS...";
+      msg.style.color = "#007bff";
+    }
 
     try {
       const coords = await obtenerGPS();
@@ -479,8 +545,10 @@ document.querySelectorAll("[data-tipo]").forEach((btn) => {
       if (lat != null && lng != null) {
         const dist = distanciaMetros(coords.latitude, coords.longitude, lat, lng);
         if (dist > radio) {
-          msg.textContent = `❌ Fuera de geocerca (${Math.round(dist)} m / máx ${radio} m).`;
-          msg.style.color = "#dc3545";
+          if (msg) {
+            msg.textContent = `❌ Fuera de geocerca (${Math.round(dist)} m / máx ${radio} m).`;
+            msg.style.color = "#dc3545";
+          }
           return;
         }
       }
@@ -494,8 +562,10 @@ document.querySelectorAll("[data-tipo]").forEach((btn) => {
         await guardarMarcajeFirestore(tipo, coords, null);
       }
     } catch (err) {
-      msg.textContent = `❌ ${err.message || "Error al validar GPS/cámara."}`;
-      msg.style.color = "#dc3545";
+      if (msg) {
+        msg.textContent = `❌ ${err.message || "Error al validar GPS/cámara."}`;
+        msg.style.color = "#dc3545";
+      }
     }
   });
 });
@@ -503,66 +573,79 @@ document.querySelectorAll("[data-tipo]").forEach((btn) => {
 // ==================== CONSULTAS Y MANTENIMIENTO ====================
 async function cargarMiRegistroHoy() {
   const cont = $("mi-registro-hoy");
-  if (!cont || !currentProfile) return;
+  if (!cont || !currentProfile?.empresaId) return;
   const hoy = fechaCaracas();
-  const q = query(
-    collection(db, "asistencias"),
-    where("empresaId", "==", currentProfile.empresaId),
-    where("fecha", "==", hoy)
-  );
-  const snap = await getDocs(q);
-  const mios = snap.docs
-    .map((d) => d.data())
-    .filter((r) => (currentProfile.cedula ? r.cedula === currentProfile.cedula : r.uid === currentUser.uid));
+  try {
+    const q = query(
+      collection(db, "asistencias"),
+      where("empresaId", "==", currentProfile.empresaId),
+      where("fecha", "==", hoy)
+    );
+    const snap = await getDocs(q);
+    const mios = snap.docs
+      .map((d) => d.data())
+      .filter((r) =>
+        currentProfile.cedula ? r.cedula === currentProfile.cedula : r.uid === currentUser.uid
+      );
 
-  if (!mios.length) {
-    cont.innerHTML = `<p class="loading">No has registrado asistencia hoy (${escHtml(hoy)}).</p>`;
-    return;
+    if (!mios.length) {
+      cont.innerHTML = `<p class="loading">No has registrado asistencia hoy (${escHtml(hoy)}).</p>`;
+      return;
+    }
+
+    const pick = (campo) => {
+      const item = [...mios].reverse().find((r) => r[campo]);
+      return item ? formatHora(item[campo]) : "-";
+    };
+
+    cont.innerHTML = `<table><tbody>
+      <tr><td><strong>Entrada:</strong></td><td>${pick("entrada")}</td></tr>
+      <tr><td><strong>Comida In:</strong></td><td>${pick("comidaIn")}</td></tr>
+      <tr><td><strong>Comida Out:</strong></td><td>${pick("comidaOut")}</td></tr>
+      <tr><td><strong>Salida:</strong></td><td>${pick("salida")}</td></tr>
+    </tbody></table>`;
+  } catch (err) {
+    console.warn("Error cargando registro de hoy:", err);
   }
-
-  const pick = (campo) => {
-    const item = [...mios].reverse().find((r) => r[campo]);
-    return item ? formatHora(item[campo]) : "-";
-  };
-
-  cont.innerHTML = `<table><tbody>
-    <tr><td><strong>Entrada:</strong></td><td>${pick("entrada")}</td></tr>
-    <tr><td><strong>Comida In:</strong></td><td>${pick("comidaIn")}</td></tr>
-    <tr><td><strong>Comida Out:</strong></td><td>${pick("comidaOut")}</td></tr>
-    <tr><td><strong>Salida:</strong></td><td>${pick("salida")}</td></tr>
-  </tbody></table>`;
 }
 
 async function cargarTurnosEnSelects() {
-  const snap = await getDocs(
-    query(collection(db, "turnos"), where("empresaId", "==", currentProfile.empresaId))
-  );
-  turnosCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  const sel = $("emp-turnoId");
-  if (!sel) return;
-  sel.innerHTML = '<option value="">-- Sin turno --</option>';
-  turnosCache.forEach((t) => sel.add(new Option(`${t.nombre} (${t.horaEntrada}-${t.horaSalida})`, t.id)));
+  if (!currentProfile?.empresaId) return;
+  try {
+    const snap = await getDocs(
+      query(collection(db, "turnos"), where("empresaId", "==", currentProfile.empresaId))
+    );
+    turnosCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const sel = $("emp-turnoId");
+    if (!sel) return;
+    sel.innerHTML = '<option value="">-- Sin turno --</option>';
+    turnosCache.forEach((t) =>
+      sel.add(new Option(`${t.nombre} (${t.horaEntrada}-${t.horaSalida})`, t.id))
+    );
+  } catch (err) {
+    console.warn("Error cargando turnos en select:", err);
+  }
 }
 
 $("btn-crear-turno")?.addEventListener("click", async () => {
   const nombre = ($("turno-nombre")?.value || "").trim();
-  if (!nombre) return;
+  if (!nombre || !currentProfile?.empresaId) return;
   await addDoc(collection(db, "turnos"), {
     empresaId: currentProfile.empresaId,
     nombre,
-    horaEntrada: $("turno-entrada").value || "08:00",
-    horaSalida: $("turno-salida").value || "17:00",
-    toleranciaMinutos: Number($("turno-tolerancia").value || 15),
+    horaEntrada: $("turno-entrada")?.value || "08:00",
+    horaSalida: $("turno-salida")?.value || "17:00",
+    toleranciaMinutos: Number($("turno-tolerancia")?.value || 15),
     createdAt: serverTimestamp()
   });
-  $("msg-turno").textContent = "✅ Turno guardado.";
+  if ($("msg-turno")) $("msg-turno").textContent = "✅ Turno guardado.";
   await cargarTurnos();
   await cargarTurnosEnSelects();
 });
 
 async function cargarTurnos() {
   const wrap = $("tabla-turnos");
-  if (!wrap || !currentProfile) return;
+  if (!wrap || !currentProfile?.empresaId) return;
   const snap = await getDocs(
     query(collection(db, "turnos"), where("empresaId", "==", currentProfile.empresaId))
   );
@@ -585,8 +668,8 @@ async function cargarTurnos() {
 $("btn-crear-empleado")?.addEventListener("click", async () => {
   const cedula = normalizarCedula($("emp-cedula")?.value);
   const nombre = ($("emp-nombre")?.value || "").trim();
-  if (!cedula || !nombre) {
-    $("msg-crear").textContent = "❌ Cédula y nombre son obligatorios.";
+  if (!cedula || !nombre || !currentProfile?.empresaId) {
+    if ($("msg-crear")) $("msg-crear").textContent = "❌ Cédula, nombre y empresa son obligatorios.";
     return;
   }
   const empId = `${currentProfile.empresaId}_${cedula}`;
@@ -603,7 +686,7 @@ $("btn-crear-empleado")?.addEventListener("click", async () => {
     activo: true,
     createdAt: serverTimestamp()
   });
-  $("msg-crear").textContent = "✅ Empleado guardado.";
+  if ($("msg-crear")) $("msg-crear").textContent = "✅ Empleado guardado.";
   await cargarEmpleados();
 });
 
@@ -611,7 +694,7 @@ $("btn-cargar-empleados")?.addEventListener("click", cargarEmpleados);
 
 async function cargarEmpleados() {
   const wrap = $("tabla-empleados");
-  if (!wrap || !currentProfile) return;
+  if (!wrap || !currentProfile?.empresaId) return;
   const snap = await getDocs(
     query(collection(db, "empleados"), where("empresaId", "==", currentProfile.empresaId))
   );
@@ -619,7 +702,7 @@ async function cargarEmpleados() {
   wrap.innerHTML = `<table><thead><tr><th>Cédula</th><th>Nombre</th><th>Área/Cargo</th><th>Rol</th></tr></thead><tbody>${emps
     .map(
       (e) =>
-        `<tr><td>${escHtml(e.cedula || "-")}</td><td>${escHtml(e.nombre || "-")}</td><td>${escHtml(e.area || "")} / ${escHtml(e.cargo || "")}</td><td>${escHtml(e.rol || "usuario")}</td></tr>`
+        `<tr><td>${escHtml(e.cedula || "-")}</td><td>${escHtml(e.nombre || "-")}</td><td>${escHtml(e.area || "")} / ${escHtml(e.cargo || "")}</td><td>${escHtml(normalizarRol(e.rol))}</td></tr>`
     )
     .join("")}</tbody></table>`;
 }
@@ -628,6 +711,7 @@ $("btn-cargar-asistencias")?.addEventListener("click", cargarAsistencias);
 $("btn-filtrar-asistencias")?.addEventListener("click", renderAsistencias);
 
 async function cargarAsistencias() {
+  if (!currentProfile?.empresaId) return;
   const snap = await getDocs(
     query(collection(db, "asistencias"), where("empresaId", "==", currentProfile.empresaId))
   );
@@ -673,7 +757,9 @@ $("btn-export-csv")?.addEventListener("click", () => {
   const filas = [["Fecha", "Cedula", "Nombre", "Tipo", "Distancia_m"]].concat(
     rows.map((r) => [r.fecha, r.cedula, r.nombre, r.tipo, r.gps?.distanciaM ?? ""])
   );
-  const csv = filas.map((f) => f.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const csv = filas
+    .map((f) => f.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";"))
+    .join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
   a.download = `asistencias_${fechaCaracas()}.csv`;
@@ -683,16 +769,24 @@ $("btn-export-csv")?.addEventListener("click", () => {
 $("btn-print-asistencias")?.addEventListener("click", () => window.print());
 
 $("btn-guardar-empresa")?.addEventListener("click", async () => {
-  const lat = Number($("empresa-latitud").value);
-  const lng = Number($("empresa-longitud").value);
-  const radio = Number($("empresa-radio").value || 100);
+  if (!currentProfile?.empresaId) {
+    if ($("msg-empresa")) $("msg-empresa").textContent = "❌ No hay empresa activa.";
+    return;
+  }
+  const lat = Number($("empresa-latitud")?.value);
+  const lng = Number($("empresa-longitud")?.value);
+  const radio = Number($("empresa-radio")?.value || 100);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    if ($("msg-empresa")) $("msg-empresa").textContent = "❌ Latitud y longitud inválidas.";
+    return;
+  }
   const updates = {
-    nombre: ($("empresa-nombre").value || "").trim(),
-    direccion: ($("empresa-direccion").value || "").trim(),
-    slogan: ($("empresa-slogan").value || "").trim(),
+    nombre: ($("empresa-nombre")?.value || "").trim(),
+    direccion: ($("empresa-direccion")?.value || "").trim(),
+    slogan: ($("empresa-slogan")?.value || "").trim(),
     ubicacion: new GeoPoint(lat, lng),
     radioholgura: radio,
-    tiposEmpleado: ($("empresa-tipos").value || "")
+    tiposEmpleado: ($("empresa-tipos")?.value || "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
@@ -700,7 +794,7 @@ $("btn-guardar-empresa")?.addEventListener("click", async () => {
   await updateDoc(doc(db, "empresas", currentProfile.empresaId), updates);
   currentEmpresa = { ...currentEmpresa, ...updates };
   renderMapaEmpresa(lat, lng, radio);
-  $("msg-empresa").textContent = "✅ Datos de empresa y geocerca guardados.";
+  if ($("msg-empresa")) $("msg-empresa").textContent = "✅ Datos de empresa y geocerca guardados.";
 });
 
 // ==================== ARRANQUE ====================
@@ -709,10 +803,21 @@ initSuperAdminPanel();
 
 onAuthStateChanged(auth, async (user) => {
   if (user) {
-    const empSnap = await getDoc(doc(db, "empleados", user.uid));
-    const profile = empSnap.exists()
-      ? { id: empSnap.id, ...empSnap.data() }
-      : { id: user.uid, empresaId: "demo-1", nombre: user.email, cedula: "-", rol: "superadmin" };
+    let profile = {
+      id: user.uid,
+      empresaId: "",
+      nombre: user.email,
+      cedula: "-",
+      rol: "superadmin"
+    };
+    try {
+      const empSnap = await getDoc(doc(db, "empleados", user.uid));
+      if (empSnap.exists()) {
+        profile = { id: empSnap.id, ...empSnap.data() };
+      }
+    } catch (err) {
+      console.warn("No se pudo leer perfil de empleado:", err);
+    }
     await abrirSesion(profile, user);
     return;
   }
