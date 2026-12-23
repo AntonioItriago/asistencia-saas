@@ -14,7 +14,7 @@ import {
   Timestamp,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { firebaseConfig, db } from "./firebase-config.js";
+import { app, db } from "./firebase-config.js";
 
 const $ = (id) => document.getElementById(id);
 let empresasCache = [];
@@ -22,7 +22,7 @@ let editingId = null;
 
 function getSecondaryAuth() {
   const existing = getApps().find((a) => a.name === "SecondaryAdminApp");
-  const secondaryApp = existing || initializeApp(firebaseConfig, "SecondaryAdminApp");
+  const secondaryApp = existing || initializeApp(app.options, "SecondaryAdminApp");
   return getAuth(secondaryApp);
 }
 

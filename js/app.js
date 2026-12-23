@@ -27,7 +27,6 @@ import { initSuperAdminPanel, cargarEmpresasSaaS } from "./superadmin.js";
 
 const SESSION_KEY = "asistencia_cedula_session";
 
-let loginMode = "cedula"; // "cedula" | "email" (solo SuperAdmin)
 let currentUser = null;
 let currentProfile = null;
 let currentEmpresa = null;
@@ -36,6 +35,10 @@ let stream = null;
 let registrosCache = [];
 
 const $ = (id) => document.getElementById(id);
+
+function normalizarUsuario(val) {
+  return String(val || "").trim();
+}
 
 function normalizarCedula(val) {
   return String(val || "").replace(/[^0-9a-zA-Z]/g, "").trim();
@@ -91,22 +94,6 @@ function fechaCaracas() {
   }).format(new Date());
 }
 
-function setLoginMode(mode) {
-  loginMode = mode;
-  const isEmail = mode === "email";
-  $("mode-cedula-btn")?.classList.toggle("active", !isEmail);
-  $("mode-email-btn")?.classList.toggle("active", isEmail);
-  $("cedula-fields")?.classList.toggle("hidden", isEmail);
-  $("email-fields")?.classList.toggle("hidden", !isEmail);
-  if ($("login-cedula")) $("login-cedula").required = !isEmail;
-  if ($("login-email")) $("login-email").required = isEmail;
-  if ($("login-password")) $("login-password").required = isEmail;
-  if ($("login-error")) $("login-error").textContent = "";
-}
-
-$("mode-cedula-btn")?.addEventListener("click", () => setLoginMode("cedula"));
-$("mode-email-btn")?.addEventListener("click", () => setLoginMode("email"));
-
 $("toggle-password")?.addEventListener("click", () => {
   const input = $("login-password");
   if (input) input.type = input.type === "password" ? "text" : "password";
@@ -133,7 +120,7 @@ async function abrirSesionConPerfil(profile, authUser = null) {
   const tipos = getTiposEmpleado(currentEmpresa);
 
   $("empresa-nombre").textContent = currentEmpresa.nombre || "Empresa";
-  $("usuario-info").textContent = `${profile.nombre || profile.cedula} · Cédula: ${profile.cedula || "-"} · ${profile.rol}`;
+  $("usuario-info").textContent = `${profile.nombre || profile.cedula || profile.email} · ${profile.rol}`;
 
   if ($("cfg-nombre")) $("cfg-nombre").value = currentEmpresa.nombre || "";
   if ($("cfg-lat")) $("cfg-lat").value = lat ?? "";
@@ -165,44 +152,47 @@ $("login-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   $("login-error").textContent = "";
 
+  const usuario = normalizarUsuario($("login-usuario").value);
+  const password = $("login-password").value;
+
+  if (!usuario || !password) {
+    $("login-error").textContent = "Completa usuario y contraseña.";
+    return;
+  }
+
   try {
-    if (loginMode === "email") {
-      await signInWithEmailAndPassword(
-        auth,
-        $("login-email").value.trim(),
-        $("login-password").value
-      );
+    if (usuario.includes("@")) {
+      await signInWithEmailAndPassword(auth, usuario.toLowerCase(), password);
       return;
     }
 
-    const cedula = normalizarCedula($("login-cedula").value);
-    if (!cedula) {
-      $("login-error").textContent = "Ingresa un número de cédula válido.";
-      return;
-    }
-
+    const cedula = normalizarCedula(usuario);
     const q = query(collection(db, "empleados"), where("cedula", "==", cedula), limit(1));
     const snap = await getDocs(q);
 
     if (snap.empty) {
-      $("login-error").textContent = "Cédula no registrada en el sistema.";
+      $("login-error").textContent = "Credenciales inválidas.";
       return;
     }
 
     const docSnap = snap.docs[0];
     const profile = { id: docSnap.id, ...docSnap.data() };
+
     if (profile.activo === false) {
-      $("login-error").textContent = "Este usuario está inactivo.";
+      $("login-error").textContent = "Usuario inactivo.";
+      return;
+    }
+
+    // Valida clave contra clave/pin guardado si existe; si es un empleado sin clave configurada, permite el ingreso
+    if (profile.clave && profile.clave !== password) {
+      $("login-error").textContent = "Credenciales inválidas.";
       return;
     }
 
     sessionStorage.setItem(SESSION_KEY, JSON.stringify({ id: profile.id, cedula: profile.cedula }));
     await abrirSesionConPerfil(profile, null);
   } catch (err) {
-    $("login-error").textContent =
-      loginMode === "email"
-        ? "Credenciales de SuperAdmin inválidas."
-        : "No se pudo validar la cédula. Verifica conexión o permisos.";
+    $("login-error").textContent = "No se pudo iniciar sesión.";
   }
 });
 
@@ -210,9 +200,11 @@ $("logout-btn")?.addEventListener("click", async () => {
   stopLivenessLoop();
   stream?.getTracks().forEach((t) => t.stop());
   sessionStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(SESSION_KEY);
   currentUser = null;
   currentProfile = null;
   currentEmpresa = null;
+  if ($("login-form")) $("login-form").reset();
   if (auth.currentUser) await signOut(auth);
   $("app-view").classList.add("hidden");
   $("login-view").classList.remove("hidden");
@@ -366,8 +358,8 @@ $("export-csv-btn")?.addEventListener("click", () => {
 
 $("print-btn")?.addEventListener("click", () => window.print());
 
+localStorage.removeItem(SESSION_KEY);
 initSuperAdminPanel();
-setLoginMode("cedula");
 
 onAuthStateChanged(auth, async (user) => {
   if (user) {
