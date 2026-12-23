@@ -3,13 +3,14 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-aut
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getStorage } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 
-const firebaseConfig = {
-  apiKey: "TU_API_KEY",
-  authDomain: "TU_PROYECTO.firebaseapp.com",
-  projectId: "TU_PROYECTO",
-  storageBucket: "TU_PROYECTO.appspot.com",
-  messagingSenderId: "TU_MESSAGING_SENDER_ID",
-  appId: "TU_APP_ID"
+export const firebaseConfig = {
+  apiKey: "AIzaSyD5wIPXwCg0_Cnmln9-WQTi9ePXbQyr_vA",
+  authDomain: "asistencia-cloud-saas.firebaseapp.com",
+  projectId: "asistencia-cloud-saas",
+  storageBucket: "asistencia-cloud-saas.firebasestorage.app",
+  messagingSenderId: "1093119259052",
+  appId: "1:1093119259052:web:7f3bee6fc9461f9ef3ca09",
+  measurementId: "G-N64XNFJJP5"
 };
 
 export const app = initializeApp(firebaseConfig);
