@@ -293,8 +293,6 @@ $("btn-login")?.addEventListener("click", async () => {
   const usuario = ($("usuario")?.value || "").trim();
   const password = $("password")?.value || "";
   const msg = $("msg-login");
-  await setPersistence(auth, browserSessionPersistence);
-await signInWithEmailAndPassword(auth, usuario.toLowerCase(), password);
   if (msg) msg.textContent = "";
 
   if (!usuario || !password) {
@@ -304,11 +302,14 @@ await signInWithEmailAndPassword(auth, usuario.toLowerCase(), password);
 
   if ($("btn-login")) $("btn-login").disabled = true;
   try {
+    // 1. SuperAdmin / cuentas con correo -> Firebase Auth
     if (usuario.includes("@")) {
+      await setPersistence(auth, browserSessionPersistence);
       await signInWithEmailAndPassword(auth, usuario.toLowerCase(), password);
       return;
     }
 
+    // 2. Empleados / Admin de empresa -> Cédula en Firestore
     const cedula = normalizarCedula(usuario);
     const q = query(collection(db, "empleados"), where("cedula", "==", cedula), limit(1));
     const snap = await getDocs(q);
