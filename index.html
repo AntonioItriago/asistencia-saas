@@ -92,6 +92,16 @@
           <div class="form-group"><label>Área:</label><input type="text" id="emp-area" /></div>
           <div class="form-group"><label>Cargo:</label><input type="text" id="emp-cargo" /></div>
           <div class="form-group">
+  <label for="emp-celular">Celular (con código país, ej. 584141234567):</label>
+  <input type="tel" id="emp-celular" placeholder="584141234567" />
+</div>
+<div class="form-group" style="display:flex;align-items:center;padding-top:22px;">
+  <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+    <input type="checkbox" id="emp-whatsapp" checked style="width:auto;" />
+    ¿Tiene WhatsApp? (para enviar link de la app)
+  </label>
+</div>
+          <div class="form-group">
             <label>Perfil:</label>
             <select id="emp-perfil">
               <option value="usuario">Usuario</option>
@@ -149,6 +159,9 @@
 
       <!-- Empresa (geocerca + mapa) -->
       <div id="sec-empresa" class="seccion-admin">
+        <div class="full-span" style="margin-bottom:8px;">
+  <button type="button" id="btn-mi-ubicacion-mapa" class="btn-secondary">📍 Usar mi ubicación actual</button>
+</div>
         <h3>🏢 Datos de la Empresa</h3>
         <div class="grid-2">
           <div class="form-group"><label>Nombre:</label><input type="text" id="empresa-nombre" /></div>

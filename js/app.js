@@ -30,6 +30,7 @@ import { startLivenessLoop, stopLivenessLoop, captureCompressedPhoto } from "./l
 import { initSuperAdminPanel, cargarEmpresasSaaS } from "./superadmin.js";
 
 const SESSION_KEY = "asistencia_cedula_session";
+const APP_URL = "https://asistencia-saas-omega.vercel.app";
 
 let currentUser = null;
 let currentProfile = null;
@@ -42,6 +43,7 @@ let tipoRegistroActual = null;
 let coordsGPSActual = null;
 let registrosCache = [];
 let turnosCache = [];
+let empleadosCache = [];
 let mapaEmpresa = null;
 let marcadorEmpresa = null;
 let circuloGeocerca = null;
@@ -85,12 +87,25 @@ function formatHora(ts) {
 }
 
 function getEmpresaCoords(emp) {
-  const lat = emp?.ubicacion?.latitude ?? emp?.lat;
-  const lng = emp?.ubicacion?.longitude ?? emp?.lng;
+  const rawLat = emp?.ubicacion?.latitude ?? emp?.lat;
+  const rawLng = emp?.ubicacion?.longitude ?? emp?.lng;
+  const lat = Number(rawLat);
+  const lng = Number(rawLng);
+  const validas =
+    rawLat !== undefined &&
+    rawLat !== null &&
+    rawLat !== "" &&
+    rawLng !== undefined &&
+    rawLng !== null &&
+    rawLng !== "" &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    !(Math.abs(lat) < 0.01 && Math.abs(lng) < 0.01);
+
   const radio = Number(emp?.radioholgura ?? emp?.radioMetros ?? 100);
   return {
-    lat: Number.isFinite(Number(lat)) ? Number(lat) : null,
-    lng: Number.isFinite(Number(lng)) ? Number(lng) : null,
+    lat: validas ? lat : null,
+    lng: validas ? lng : null,
     radio: Number.isFinite(radio) && radio > 0 ? radio : 100
   };
 }
@@ -131,8 +146,10 @@ function renderMapaEmpresa(lat, lng, radio) {
   const mapEl = $("mapa-empresa");
   if (!mapEl || typeof L === "undefined") return;
 
-  const latNum = Number.isFinite(Number(lat)) ? Number(lat) : 10.4806;
-  const lngNum = Number.isFinite(Number(lng)) ? Number(lng) : -66.9036;
+  const latNum =
+    Number.isFinite(Number(lat)) && Math.abs(Number(lat)) > 0.01 ? Number(lat) : 10.2138;
+  const lngNum =
+    Number.isFinite(Number(lng)) && Math.abs(Number(lng)) > 0.01 ? Number(lng) : -64.6328;
   const radioNum = Number.isFinite(Number(radio)) && Number(radio) > 0 ? Number(radio) : 100;
 
   if (!mapaEmpresa) {
@@ -173,6 +190,19 @@ function renderMapaEmpresa(lat, lng, radio) {
       $("empresa-radio")?.value
     );
   });
+});
+
+$("btn-mi-ubicacion-mapa")?.addEventListener("click", async () => {
+  try {
+    const coords = await obtenerGPS();
+    const lat = Number(coords.latitude.toFixed(7));
+    const lng = Number(coords.longitude.toFixed(7));
+    if ($("empresa-latitud")) $("empresa-latitud").value = lat;
+    if ($("empresa-longitud")) $("empresa-longitud").value = lng;
+    renderMapaEmpresa(lat, lng, $("empresa-radio")?.value || 100);
+  } catch (err) {
+    alert(err.message || "No se pudo obtener tu ubicación.");
+  }
 });
 
 // ==================== LOGIN Y NAVEGACIÓN ====================
@@ -267,26 +297,43 @@ async function abrirSesion(profile, authUser = null) {
   }
 
   const esAdmin = rol === "admin" || esSuperAdmin;
-document
-  .querySelectorAll(".superadmin-only")
-  .forEach((el) => el.classList.toggle("hidden", !esSuperAdmin));
-document
-  .querySelectorAll(".tenant-only")
-  .forEach((el) => el.classList.toggle("hidden", esSuperAdmin));
+  document
+    .querySelectorAll(".superadmin-only")
+    .forEach((el) => el.classList.toggle("hidden", !esSuperAdmin));
+  document
+    .querySelectorAll(".tenant-only")
+    .forEach((el) => el.classList.toggle("hidden", esSuperAdmin));
 
-if (esAdmin) {
-  if ($("nombre-admin")) {
-    $("nombre-admin").textContent =
-      profile.nombre || profile.cedula || authUser?.email || "Admin";
-  }
-  mostrarPantalla("pantalla-admin");
-  if (esSuperAdmin) {
-    activarSeccionAdmin("sec-empresas-saas");
+  if (esAdmin) {
+    if ($("nombre-admin")) {
+      $("nombre-admin").textContent =
+        profile.nombre || profile.cedula || authUser?.email || "Admin";
+    }
+    if ($("empresa-nombre")) $("empresa-nombre").value = currentEmpresa.nombre || "";
+    if ($("empresa-direccion")) $("empresa-direccion").value = currentEmpresa.direccion || "";
+    if ($("empresa-slogan")) $("empresa-slogan").value = currentEmpresa.slogan || "";
+    if ($("empresa-latitud")) $("empresa-latitud").value = lat ?? "";
+    if ($("empresa-longitud")) $("empresa-longitud").value = lng ?? "";
+    if ($("empresa-radio")) $("empresa-radio").value = radio;
+    if ($("empresa-tipos")) $("empresa-tipos").value = tipos.join(", ");
+
+    mostrarPantalla("pantalla-admin");
+    if (esSuperAdmin) {
+      activarSeccionAdmin("sec-empresas-saas");
+    } else {
+      activarSeccionAdmin("sec-empleados");
+      if (empresaId) await cargarTurnosEnSelects();
+    }
   } else {
-    activarSeccionAdmin("sec-empleados");
-    if (empresaId) await cargarTurnosEnSelects();
+    if ($("nombre-user")) {
+      $("nombre-user").textContent = profile.nombre || profile.cedula || "Empleado";
+    }
+    if ($("user-slogan")) {
+      $("user-slogan").textContent = currentEmpresa.slogan ? `"${currentEmpresa.slogan}"` : "";
+    }
+    mostrarPantalla("pantalla-usuario");
+    if (empresaId) await cargarMiRegistroHoy();
   }
-}
 }
 
 $("btn-login")?.addEventListener("click", async () => {
@@ -302,14 +349,12 @@ $("btn-login")?.addEventListener("click", async () => {
 
   if ($("btn-login")) $("btn-login").disabled = true;
   try {
-    // 1. SuperAdmin / cuentas con correo -> Firebase Auth
     if (usuario.includes("@")) {
       await setPersistence(auth, browserSessionPersistence);
       await signInWithEmailAndPassword(auth, usuario.toLowerCase(), password);
       return;
     }
 
-    // 2. Empleados / Admin de empresa -> Cédula en Firestore
     const cedula = normalizarCedula(usuario);
     const q = query(collection(db, "empleados"), where("cedula", "==", cedula), limit(1));
     const snap = await getDocs(q);
@@ -656,29 +701,61 @@ async function cargarTurnos() {
   });
 }
 
+function abrirWhatsAppEmpleado({ nombre, cedula, clave, celular }) {
+  const num = String(celular || "").replace(/\D/g, "");
+  if (!num) {
+    alert("Este empleado no tiene número de celular registrado.");
+    return;
+  }
+  const texto =
+    `Hola ${nombre || ""}, ya tienes acceso al Control de Asistencia.\n\n` +
+    `🔗 Enlace: ${APP_URL}\n` +
+    `🪪 Usuario (Cédula): ${cedula}\n` +
+    `🔑 Contraseña: ${clave || "(la que te indicó el admin)"}\n\n` +
+    `Ingresa desde tu celular para registrar tu jornada.`;
+  window.open(`https://wa.me/${num}?text=${encodeURIComponent(texto)}`, "_blank");
+}
+
 $("btn-crear-empleado")?.addEventListener("click", async () => {
   const cedula = normalizarCedula($("emp-cedula")?.value);
   const nombre = ($("emp-nombre")?.value || "").trim();
+  const celular = ($("emp-celular")?.value || "").trim();
+  const tieneWhatsapp = Boolean($("emp-whatsapp")?.checked);
+
   if (!cedula || !nombre || !currentProfile?.empresaId) {
     if ($("msg-crear")) $("msg-crear").textContent = "❌ Cédula, nombre y empresa son obligatorios.";
     return;
   }
+
+  const clave = $("emp-password")?.value || "";
   const empId = `${currentProfile.empresaId}_${cedula}`;
-  await setDoc(doc(db, "empleados", empId), {
-    empresaId: currentProfile.empresaId,
-    usuario: ($("emp-usuario")?.value || cedula).trim(),
-    clave: $("emp-password")?.value || "",
-    nombre,
-    cedula,
-    area: ($("emp-area")?.value || "").trim(),
-    cargo: ($("emp-cargo")?.value || "").trim(),
-    rol: $("emp-perfil")?.value || "usuario",
-    turnoId: $("emp-turnoId")?.value || "",
-    activo: true,
-    createdAt: serverTimestamp()
-  });
+  await setDoc(
+    doc(db, "empleados", empId),
+    {
+      empresaId: currentProfile.empresaId,
+      usuario: ($("emp-usuario")?.value || cedula).trim(),
+      ...(clave ? { clave } : {}),
+      nombre,
+      cedula,
+      area: ($("emp-area")?.value || "").trim(),
+      cargo: ($("emp-cargo")?.value || "").trim(),
+      celular,
+      tieneWhatsapp,
+      rol: $("emp-perfil")?.value || "usuario",
+      turnoId: $("emp-turnoId")?.value || "",
+      activo: true,
+      updatedAt: serverTimestamp()
+    },
+    { merge: true }
+  );
+
   if ($("msg-crear")) $("msg-crear").textContent = "✅ Empleado guardado.";
   await cargarEmpleados();
+
+  if (tieneWhatsapp && celular) {
+    const enviar = confirm("Empleado guardado. ¿Deseas enviarle el enlace de la app por WhatsApp ahora?");
+    if (enviar) abrirWhatsAppEmpleado({ nombre, cedula, clave, celular });
+  }
 });
 
 $("btn-cargar-empleados")?.addEventListener("click", cargarEmpleados);
@@ -689,13 +766,56 @@ async function cargarEmpleados() {
   const snap = await getDocs(
     query(collection(db, "empleados"), where("empresaId", "==", currentProfile.empresaId))
   );
-  const emps = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  wrap.innerHTML = `<table><thead><tr><th>Cédula</th><th>Nombre</th><th>Área/Cargo</th><th>Rol</th></tr></thead><tbody>${emps
+  empleadosCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+  wrap.innerHTML = `<table><thead><tr><th>Cédula</th><th>Nombre</th><th>Área/Cargo</th><th>Rol</th><th>Acciones</th></tr></thead><tbody>${empleadosCache
     .map(
       (e) =>
-        `<tr><td>${escHtml(e.cedula || "-")}</td><td>${escHtml(e.nombre || "-")}</td><td>${escHtml(e.area || "")} / ${escHtml(e.cargo || "")}</td><td>${escHtml(normalizarRol(e.rol))}</td></tr>`
+        `<tr>
+          <td>${escHtml(e.cedula || "-")}</td>
+          <td>${escHtml(e.nombre || "-")}</td>
+          <td>${escHtml(e.area || "")} / ${escHtml(e.cargo || "")}</td>
+          <td>${escHtml(normalizarRol(e.rol))}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn-small btn-warning edit-emp" data-id="${escHtml(e.id)}">✏️ Editar</button>
+            ${
+              e.tieneWhatsapp && e.celular
+                ? `<button type="button" class="btn-small btn-success wa-emp" data-id="${escHtml(e.id)}">📲 WhatsApp</button>`
+                : ""
+            }
+          </td>
+        </tr>`
     )
     .join("")}</tbody></table>`;
+
+  wrap.querySelectorAll(".edit-emp").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const e = empleadosCache.find((x) => x.id === btn.dataset.id);
+      if (!e) return;
+      if ($("emp-cedula")) $("emp-cedula").value = e.cedula || "";
+      if ($("emp-usuario")) $("emp-usuario").value = e.usuario || e.cedula || "";
+      if ($("emp-password")) $("emp-password").value = e.clave || "";
+      if ($("emp-nombre")) $("emp-nombre").value = e.nombre || "";
+      if ($("emp-area")) $("emp-area").value = e.area || "";
+      if ($("emp-cargo")) $("emp-cargo").value = e.cargo || "";
+      if ($("emp-celular")) $("emp-celular").value = e.celular || "";
+      if ($("emp-whatsapp")) $("emp-whatsapp").checked = Boolean(e.tieneWhatsapp);
+      if ($("emp-perfil")) $("emp-perfil").value = normalizarRol(e.rol);
+      if ($("emp-turnoId")) $("emp-turnoId").value = e.turnoId || "";
+      if ($("msg-crear")) {
+        $("msg-crear").textContent = `Editando a ${e.nombre}. Modifica los datos y presiona Guardar.`;
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+
+  wrap.querySelectorAll(".wa-emp").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const e = empleadosCache.find((x) => x.id === btn.dataset.id);
+      if (!e) return;
+      abrirWhatsAppEmpleado(e);
+    });
+  });
 }
 
 $("btn-cargar-asistencias")?.addEventListener("click", cargarAsistencias);
