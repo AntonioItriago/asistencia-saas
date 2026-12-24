@@ -348,6 +348,27 @@ document.querySelectorAll(".nav-tab").forEach((tab) => {
   tab.addEventListener("click", () => activarSeccionAdmin(tab.dataset.sec));
 });
 
+function aplicarBrandingEmpresa(emp) {
+  // El login SIEMPRE queda genérico como "Control de Asistencia"
+  if ($("login-titulo")) $("login-titulo").textContent = "🕐 Control de Asistencia";
+  if ($("login-direccion")) $("login-direccion").textContent = "";
+  if ($("login-slogan")) $("login-slogan").textContent = "";
+
+  const nombreEmp = (emp?.nombre || "").trim();
+  const sloganEmp = (emp?.slogan || "").trim();
+  const dirEmp = (emp?.direccion || "").trim();
+
+  ["emp-header-nombre-user", "emp-header-nombre-admin"].forEach((id) => {
+    if ($(id)) $(id).textContent = nombreEmp;
+  });
+  ["emp-header-slogan-user", "emp-header-slogan-admin"].forEach((id) => {
+    if ($(id)) $(id).textContent = sloganEmp;
+  });
+  ["emp-footer-dir-user", "emp-footer-dir-admin"].forEach((id) => {
+    if ($(id)) $(id).textContent = dirEmp ? `📍 ${dirEmp}` : "";
+  });
+}
+
 async function abrirSesion(profile, authUser = null) {
   const rol = normalizarRol(profile?.rol);
   const esSuperAdmin = Boolean(authUser && rol === "superadmin");
@@ -388,13 +409,7 @@ async function abrirSesion(profile, authUser = null) {
   };
 
   const { lat, lng, radio } = getEmpresaCoords(currentEmpresa);
-
-  if (currentEmpresa.nombre && $("login-titulo")) {
-    $("login-titulo").textContent = `🏢 ${currentEmpresa.nombre}`;
-  }
-  if (currentEmpresa.direccion && $("login-direccion")) {
-    $("login-direccion").textContent = currentEmpresa.direccion;
-  }
+  aplicarBrandingEmpresa(currentEmpresa);
 
   const esMovil = esDispositivoMovil();
   const esAdmin = (rol === "admin" || esSuperAdmin) && !esMovil;
@@ -498,6 +513,7 @@ document.querySelectorAll("[data-logout]").forEach((btn) => {
     currentUser = null;
     currentProfile = null;
     currentEmpresa = null;
+    aplicarBrandingEmpresa(null);
     if ($("usuario")) $("usuario").value = "";
     if ($("password")) $("password").value = "";
     if (auth.currentUser) await signOut(auth);
@@ -1027,6 +1043,7 @@ $("btn-guardar-empresa")?.addEventListener("click", async () => {
   };
   await updateDoc(doc(db, "empresas", currentProfile.empresaId), updates);
   currentEmpresa = { ...currentEmpresa, ...updates };
+  aplicarBrandingEmpresa(currentEmpresa);
   renderMapaEmpresa(lat, lng, radio);
   if ($("msg-empresa")) $("msg-empresa").textContent = "✅ Datos de empresa y geocerca guardados.";
 });

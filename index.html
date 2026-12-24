@@ -38,6 +38,10 @@
     <!-- PANEL EMPLEADO -->
     <div id="pantalla-usuario" class="pantalla">
       <h2>👤 Panel de Empleado</h2>
+      <div class="empresa-header-dinamico" style="text-align:center;margin-bottom:12px;">
+        <h3 id="emp-header-nombre-user" style="margin:0;color:#0d6efd;"></h3>
+        <p id="emp-header-slogan-user" style="margin:4px 0 0;font-style:italic;color:#555;"></p>
+      </div>
       <div class="info-box">
         Bienvenido, <strong id="nombre-user"></strong>
         <div id="user-slogan" class="user-slogan"></div>
@@ -65,11 +69,16 @@
 
       <button type="button" class="btn-secondary btn-logout" data-logout>Cerrar Sesión</button>
       <p id="msg-user" class="exito"></p>
+      <footer id="emp-footer-dir-user" style="text-align:center;font-size:0.85em;color:#666;margin-top:16px;"></footer>
     </div>
 
     <!-- PANEL ADMIN / SUPERADMIN -->
     <div id="pantalla-admin" class="pantalla">
       <h2>⚙️ Panel de Administración</h2>
+      <div class="empresa-header-dinamico" style="text-align:center;margin-bottom:12px;">
+       <h3 id="emp-header-nombre-admin" style="margin:0;color:#0d6efd;"></h3>
+        <p id="emp-header-slogan-admin" style="margin:4px 0 0;font-style:italic;color:#555;"></p>
+      </div>
       <div class="info-box admin-topbar">
         <span>Administrador: <strong id="nombre-admin"></strong></span>
         <button type="button" class="btn-cambiar-pass-admin" id="btn-modal-pass-admin">🔑 Cambiar Contraseña</button>
@@ -241,6 +250,7 @@
       </div>
 
       <button type="button" class="btn-secondary btn-logout" data-logout>Cerrar Sesión</button>
+      <footer id="emp-footer-dir-admin" style="text-align:center;font-size:0.85em;color:#666;margin-top:16px;"></footer>
     </div>
 
     <!-- MODAL CÁMARA + LIVENESS -->
