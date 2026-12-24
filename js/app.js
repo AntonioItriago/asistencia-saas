@@ -146,7 +146,18 @@ function renderBloqueInstalacion() {
         📲 Para instalar <strong>${escHtml(tituloApp)}</strong>, toca <strong>Compartir</strong> y luego <strong>Agregar a inicio</strong>.
       </p>`;
   } else {
-    cont.innerHTML = "";
+    cont.innerHTML = `
+      <button type="button" id="btn-instalar-manual" class="btn-info" style="width:100%;margin-bottom:12px;">
+        📲 Instalar App: ${escHtml(tituloApp)}
+      </button>`;
+
+    $("btn-instalar-manual")?.addEventListener("click", () => {
+      alert(
+        `Para instalar "${tituloApp}":\n\n` +
+        `1. Toca el menú de 3 puntos (⋮) arriba a la derecha en Chrome.\n` +
+        `2. Elige "Instalar aplicación" o "Agregar a la pantalla principal".`
+      );
+    });
   }
 }
 
@@ -663,6 +674,20 @@ async function guardarMarcajeFirestore(tipo, coords, fotoBlob) {
     msg.style.color = "#28a745";
   }
   await cargarMiRegistroHoy();
+
+  await addDoc(collection(db, "asistencias"), payload);
+  if (msg) {
+    msg.textContent = `✅ Marcaje (${tipo}) guardado.`;
+    msg.style.color = "#28a745";
+  }
+  await cargarMiRegistroHoy();
+} catch (err) {
+  console.error("Error guardando marcaje:", err);
+  if (msg) {
+    msg.textContent = `❌ Error al guardar: ${err.code || err.message}`;
+    msg.style.color = "#dc3545";
+  }
+}
 }
 
 document.querySelectorAll("[data-tipo]").forEach((btn) => {
