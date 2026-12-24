@@ -98,11 +98,6 @@ function aplicarRestriccionDispositivoUsuario() {
   }
 }
 
-mostrarPantalla("pantalla-usuario");
-aplicarRestriccionDispositivoUsuario();
-renderBloqueInstalacion();
-if (empresaId) await cargarMiRegistroHoy();
-
 function esIOS() {
   return /iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -427,6 +422,7 @@ async function abrirSesion(profile, authUser = null) {
     }
     mostrarPantalla("pantalla-usuario");
     aplicarRestriccionDispositivoUsuario();
+    renderBloqueInstalacion();
     if (empresaId) await cargarMiRegistroHoy();
   }
 }
