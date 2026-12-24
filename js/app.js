@@ -315,8 +315,7 @@ async function abrirSesion(profile, authUser = null) {
     if ($("empresa-latitud")) $("empresa-latitud").value = lat ?? "";
     if ($("empresa-longitud")) $("empresa-longitud").value = lng ?? "";
     if ($("empresa-radio")) $("empresa-radio").value = radio;
-    if ($("empresa-tipos")) $("empresa-tipos").value = tipos.join(", ");
-
+    
     mostrarPantalla("pantalla-admin");
     if (esSuperAdmin) {
       activarSeccionAdmin("sec-empresas-saas");
@@ -892,16 +891,12 @@ $("btn-guardar-empresa")?.addEventListener("click", async () => {
     return;
   }
   const updates = {
-    nombre: ($("empresa-nombre")?.value || "").trim(),
-    direccion: ($("empresa-direccion")?.value || "").trim(),
-    slogan: ($("empresa-slogan")?.value || "").trim(),
-    ubicacion: new GeoPoint(lat, lng),
-    radioholgura: radio,
-    tiposEmpleado: ($("empresa-tipos")?.value || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-  };
+  nombre: ($("empresa-nombre")?.value || "").trim(),
+  direccion: ($("empresa-direccion")?.value || "").trim(),
+  slogan: ($("empresa-slogan")?.value || "").trim(),
+  ubicacion: new GeoPoint(lat, lng),
+  radioholgura: radio
+};
   await updateDoc(doc(db, "empresas", currentProfile.empresaId), updates);
   currentEmpresa = { ...currentEmpresa, ...updates };
   renderMapaEmpresa(lat, lng, radio);
