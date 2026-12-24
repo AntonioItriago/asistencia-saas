@@ -320,7 +320,8 @@ async function abrirSesion(profile, authUser = null) {
     $("login-direccion").textContent = currentEmpresa.direccion;
   }
 
-  const esAdmin = rol === "admin" || esSuperAdmin;
+  const esMovil = esDispositivoMovil();
+  const esAdmin = (rol === "admin" || esSuperAdmin) && !esMovil;
   document
     .querySelectorAll(".superadmin-only")
     .forEach((el) => el.classList.toggle("hidden", !esSuperAdmin));
