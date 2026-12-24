@@ -47,6 +47,7 @@ let empleadosCache = [];
 let mapaEmpresa = null;
 let marcadorEmpresa = null;
 let circuloGeocerca = null;
+let deferredInstallPrompt = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -96,6 +97,75 @@ function aplicarRestriccionDispositivoUsuario() {
       : "";
   }
 }
+
+mostrarPantalla("pantalla-usuario");
+aplicarRestriccionDispositivoUsuario();
+renderBloqueInstalacion();
+if (empresaId) await cargarMiRegistroHoy();
+
+function esIOS() {
+  return /iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+function estaInstaladaPWA() {
+  return window.matchMedia?.("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+}
+
+function renderBloqueInstalacion() {
+  const cont = $("bloque-instalacion-o-slogan");
+  if (!cont) return;
+
+  if (estaInstaladaPWA()) {
+    cont.innerHTML = "";
+    return;
+  }
+
+  const nombreEmpresa = (currentEmpresa?.nombre || "").trim();
+  const tituloApp = nombreEmpresa
+    ? `Control de Asistencia ${nombreEmpresa}`
+    : "Control de Asistencia";
+
+  if (deferredInstallPrompt) {
+    cont.innerHTML = `
+      <button type="button" id="btn-instalar-pwa" class="btn-info" style="width:100%;margin-bottom:12px;">
+        📲 Instalar App: ${escHtml(tituloApp)}
+      </button>`;
+
+    $("btn-instalar-pwa")?.addEventListener("click", async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === "accepted") {
+        cont.innerHTML = "";
+      }
+      deferredInstallPrompt = null;
+    });
+    return;
+  }
+
+  if (esIOS()) {
+    cont.innerHTML = `
+      <p class="help-text" style="text-align:center;color:#0d6efd;">
+        📲 Para instalar <strong>${escHtml(tituloApp)}</strong>, toca <strong>Compartir</strong> y luego <strong>Agregar a inicio</strong>.
+      </p>`;
+  } else {
+    cont.innerHTML = "";
+  }
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  renderBloqueInstalacion();
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  const cont = $("bloque-instalacion-o-slogan");
+  if (cont) cont.innerHTML = "";
+});
 
 function fechaCaracas() {
   return new Intl.DateTimeFormat("en-CA", {
