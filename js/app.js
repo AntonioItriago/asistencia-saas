@@ -70,6 +70,33 @@ function normalizarRol(rol) {
   return String(rol || "usuario").toLowerCase().trim();
 }
 
+function esDispositivoMovil() {
+  const ua = navigator.userAgent || "";
+  const porUA = /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const porIPadOS = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  const porViewport = window.matchMedia?.("(pointer: coarse)").matches && window.innerWidth <= 900;
+  return porUA || porIPadOS || porViewport;
+}
+
+function aplicarRestriccionDispositivoUsuario() {
+  const esMovil = esDispositivoMovil();
+  const tiposPermitidos = esMovil ? new Set(["entrada", "salida"]) : null;
+
+  document.querySelectorAll("#pantalla-usuario [data-tipo]").forEach((btn) => {
+    const tipo = btn.dataset.tipo;
+    const permitido = !tiposPermitidos || tiposPermitidos.has(tipo);
+    btn.classList.toggle("hidden", !permitido);
+    btn.disabled = !permitido;
+  });
+
+  const aviso = $("aviso-dispositivo-marcaje");
+  if (aviso) {
+    aviso.textContent = esMovil
+      ? "Modo celular: solo se permiten registros de entrada y salida."
+      : "";
+  }
+}
+
 function fechaCaracas() {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Caracas",
@@ -285,9 +312,6 @@ async function abrirSesion(profile, authUser = null) {
   };
 
   const { lat, lng, radio } = getEmpresaCoords(currentEmpresa);
-  const tipos = Array.isArray(currentEmpresa.tiposEmpleado)
-    ? currentEmpresa.tiposEmpleado
-    : ["admin", "usuario", "supervisor"];
 
   if (currentEmpresa.nombre && $("login-titulo")) {
     $("login-titulo").textContent = `🏢 ${currentEmpresa.nombre}`;
@@ -315,7 +339,7 @@ async function abrirSesion(profile, authUser = null) {
     if ($("empresa-latitud")) $("empresa-latitud").value = lat ?? "";
     if ($("empresa-longitud")) $("empresa-longitud").value = lng ?? "";
     if ($("empresa-radio")) $("empresa-radio").value = radio;
-    
+
     mostrarPantalla("pantalla-admin");
     if (esSuperAdmin) {
       activarSeccionAdmin("sec-empresas-saas");
@@ -331,6 +355,7 @@ async function abrirSesion(profile, authUser = null) {
       $("user-slogan").textContent = currentEmpresa.slogan ? `"${currentEmpresa.slogan}"` : "";
     }
     mostrarPantalla("pantalla-usuario");
+    aplicarRestriccionDispositivoUsuario();
     if (empresaId) await cargarMiRegistroHoy();
   }
 }
@@ -505,6 +530,14 @@ $("btn-confirmar-foto")?.addEventListener("click", async () => {
 
 async function guardarMarcajeFirestore(tipo, coords, fotoBlob) {
   const msg = $("msg-user");
+  if (esDispositivoMovil() && tipo !== "entrada" && tipo !== "salida") {
+    if (msg) {
+      msg.textContent = "❌ Desde celular solo se permiten entrada y salida.";
+      msg.style.color = "#dc3545";
+    }
+    return;
+  }
+
   if (msg) {
     msg.textContent = "⏳ Guardando marcaje...";
     msg.style.color = "#007bff";
@@ -569,6 +602,15 @@ document.querySelectorAll("[data-tipo]").forEach((btn) => {
   btn.addEventListener("click", async () => {
     const tipo = btn.dataset.tipo;
     const msg = $("msg-user");
+
+    if (esDispositivoMovil() && tipo !== "entrada" && tipo !== "salida") {
+      if (msg) {
+        msg.textContent = "❌ Desde celular solo se permiten entrada y salida.";
+        msg.style.color = "#dc3545";
+      }
+      return;
+    }
+
     if (msg) {
       msg.textContent = "📍 Obteniendo GPS...";
       msg.style.color = "#007bff";
@@ -891,12 +933,12 @@ $("btn-guardar-empresa")?.addEventListener("click", async () => {
     return;
   }
   const updates = {
-  nombre: ($("empresa-nombre")?.value || "").trim(),
-  direccion: ($("empresa-direccion")?.value || "").trim(),
-  slogan: ($("empresa-slogan")?.value || "").trim(),
-  ubicacion: new GeoPoint(lat, lng),
-  radioholgura: radio
-};
+    nombre: ($("empresa-nombre")?.value || "").trim(),
+    direccion: ($("empresa-direccion")?.value || "").trim(),
+    slogan: ($("empresa-slogan")?.value || "").trim(),
+    ubicacion: new GeoPoint(lat, lng),
+    radioholgura: radio
+  };
   await updateDoc(doc(db, "empresas", currentProfile.empresaId), updates);
   currentEmpresa = { ...currentEmpresa, ...updates };
   renderMapaEmpresa(lat, lng, radio);
@@ -906,6 +948,14 @@ $("btn-guardar-empresa")?.addEventListener("click", async () => {
 // ==================== ARRANQUE ====================
 localStorage.removeItem(SESSION_KEY);
 initSuperAdminPanel();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch((err) => {
+      console.warn("SW no registrado:", err);
+    });
+  });
+}
 
 onAuthStateChanged(auth, async (user) => {
   if (user) {

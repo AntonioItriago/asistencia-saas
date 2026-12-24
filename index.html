@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Control de Asistencia</title>
-  <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#007bff" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0d6efd" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
@@ -50,6 +50,7 @@
       <p class="help-text">
         GPS obligatorio para todos los registros. Cámara con validación facial obligatoria para Entrada y Salida.
       </p>
+      <p id="aviso-dispositivo-marcaje" class="nota" style="color:#0d6efd;font-weight:600;"></p>
 
       <div class="grid-4">
         <button type="button" class="btn-success" data-tipo="entrada">✅ Entrada</button>
@@ -74,12 +75,12 @@
       </div>
 
       <div class="nav-tabs">
-  <div class="nav-tab activa tenant-only" data-sec="sec-empleados">👥 Empleados</div>
-  <div class="nav-tab tenant-only" data-sec="sec-asistencias">📊 Asistencias</div>
-  <div class="nav-tab tenant-only" data-sec="sec-turnos">🕐 Turnos</div>
-  <div class="nav-tab tenant-only" data-sec="sec-empresa">🏢 Empresa</div>
-  <div class="nav-tab superadmin-only hidden" data-sec="sec-empresas-saas">🌐 Empresas (SaaS)</div>
-</div>
+        <div class="nav-tab activa tenant-only" data-sec="sec-empleados">👥 Empleados</div>
+        <div class="nav-tab tenant-only" data-sec="sec-asistencias">📊 Asistencias</div>
+        <div class="nav-tab tenant-only" data-sec="sec-turnos">🕐 Turnos</div>
+        <div class="nav-tab tenant-only" data-sec="sec-empresa">🏢 Empresa</div>
+        <div class="nav-tab superadmin-only hidden" data-sec="sec-empresas-saas">🌐 Empresas (SaaS)</div>
+      </div>
 
       <!-- Empleados -->
       <div id="sec-empleados" class="seccion-admin activa">
@@ -92,15 +93,15 @@
           <div class="form-group"><label>Área:</label><input type="text" id="emp-area" /></div>
           <div class="form-group"><label>Cargo:</label><input type="text" id="emp-cargo" /></div>
           <div class="form-group">
-  <label for="emp-celular">Celular (con código país, ej. 584141234567):</label>
-  <input type="tel" id="emp-celular" placeholder="584141234567" />
-</div>
-<div class="form-group" style="display:flex;align-items:center;padding-top:22px;">
-  <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
-    <input type="checkbox" id="emp-whatsapp" checked style="width:auto;" />
-    ¿Tiene WhatsApp? (para enviar link de la app)
-  </label>
-</div>
+            <label for="emp-celular">Celular (con código país, ej. 584141234567):</label>
+            <input type="tel" id="emp-celular" placeholder="584141234567" />
+          </div>
+          <div class="form-group" style="display:flex;align-items:center;padding-top:22px;">
+            <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+              <input type="checkbox" id="emp-whatsapp" checked style="width:auto;" />
+              ¿Tiene WhatsApp? (para enviar link de la app)
+            </label>
+          </div>
           <div class="form-group">
             <label>Perfil:</label>
             <select id="emp-perfil">
@@ -160,8 +161,8 @@
       <!-- Empresa (geocerca + mapa) -->
       <div id="sec-empresa" class="seccion-admin">
         <div class="full-span" style="margin-bottom:8px;">
-  <button type="button" id="btn-mi-ubicacion-mapa" class="btn-secondary">📍 Usar mi ubicación actual</button>
-</div>
+          <button type="button" id="btn-mi-ubicacion-mapa" class="btn-secondary">📍 Usar mi ubicación actual</button>
+        </div>
         <h3>🏢 Datos de la Empresa</h3>
         <div class="grid-2">
           <div class="form-group"><label>Nombre:</label><input type="text" id="empresa-nombre" /></div>
@@ -185,58 +186,57 @@
       <div id="sec-empresas-saas" class="seccion-admin superadmin-only hidden">
         <h3>🌐 Creación y mantenimiento de empresas</h3>
         <form id="superadmin-empresa-form" class="grid-2">
-  <div class="form-group">
-    <label for="sa-empresa-id">ID Empresa:</label>
-    <input type="text" id="sa-empresa-id" placeholder="ej. kokopan-bna" required />
-  </div>
-  <div class="form-group">
-    <label for="sa-nombre">Nombre comercial:</label>
-    <input type="text" id="sa-nombre" placeholder="Ej. KokoPan" required />
-  </div>
-  <div class="form-group">
-    <label for="sa-fecha-compra">Fecha de compra:</label>
-    <input type="date" id="sa-fecha-compra" required />
-  </div>
-  <div class="form-group" style="display:flex;align-items:center;padding-top:22px;">
-    <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
-      <input type="checkbox" id="sa-uso-indefinido" checked style="width:auto;" />
-      Uso indefinido (sin fecha de vencimiento)
-    </label>
-  </div>
-  <div class="form-group full-span hidden" id="sa-fecha-demo-wrap">
-    <label for="sa-fecha-fin-demo">Fecha de vencimiento / fin demo:</label>
-    <input type="date" id="sa-fecha-fin-demo" />
-  </div>
+          <div class="form-group">
+            <label for="sa-empresa-id">ID Empresa:</label>
+            <input type="text" id="sa-empresa-id" placeholder="ej. kokopan-bna" required />
+          </div>
+          <div class="form-group">
+            <label for="sa-nombre">Nombre comercial:</label>
+            <input type="text" id="sa-nombre" placeholder="Ej. KokoPan" required />
+          </div>
+          <div class="form-group">
+            <label for="sa-fecha-compra">Fecha de compra:</label>
+            <input type="date" id="sa-fecha-compra" required />
+          </div>
+          <div class="form-group" style="display:flex;align-items:center;padding-top:22px;">
+            <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+              <input type="checkbox" id="sa-uso-indefinido" checked style="width:auto;" />
+              Uso indefinido (sin fecha de vencimiento)
+            </label>
+          </div>
+          <div class="form-group full-span hidden" id="sa-fecha-demo-wrap">
+            <label for="sa-fecha-fin-demo">Fecha de vencimiento / fin demo:</label>
+            <input type="date" id="sa-fecha-fin-demo" />
+          </div>
 
-  <div class="full-span">
-    <h3 style="margin-top:8px;">👤 Administrador del sistema (obligatorio)</h3>
-  </div>
-  <div class="form-group">
-    <label for="sa-admin-usuario">Usuario:</label>
-    <input type="text" id="sa-admin-usuario" autocomplete="off" required />
-  </div>
-  <div class="form-group">
-    <label for="sa-admin-password">Contraseña:</label>
-    <input type="password" id="sa-admin-password" autocomplete="new-password" minlength="4" required />
-  </div>
-  <div class="form-group">
-    <label for="sa-admin-nombre">Nombre y Apellido:</label>
-    <input type="text" id="sa-admin-nombre" required />
-  </div>
-  <div class="form-group">
-    <label for="sa-admin-cedula">Cédula (único):</label>
-    <input type="text" id="sa-admin-cedula" autocomplete="off" required />
-  </div>
+          <div class="full-span">
+            <h3 style="margin-top:8px;">👤 Administrador del sistema (obligatorio)</h3>
+          </div>
+          <div class="form-group">
+            <label for="sa-admin-usuario">Usuario:</label>
+            <input type="text" id="sa-admin-usuario" autocomplete="off" required />
+          </div>
+          <div class="form-group">
+            <label for="sa-admin-password">Contraseña:</label>
+            <input type="password" id="sa-admin-password" autocomplete="new-password" minlength="4" required />
+          </div>
+          <div class="form-group">
+            <label for="sa-admin-nombre">Nombre y Apellido:</label>
+            <input type="text" id="sa-admin-nombre" required />
+          </div>
+          <div class="form-group">
+            <label for="sa-admin-cedula">Cédula (único):</label>
+            <input type="text" id="sa-admin-cedula" autocomplete="off" required />
+          </div>
 
-  <div class="full-span actions-row">
-    <button type="submit" id="sa-save-btn" class="btn-success">Guardar empresa</button>
-    <button type="button" id="sa-reset-btn" class="btn-secondary">Limpiar</button>
-  </div>
-  <p id="sa-status" class="exito full-span"></p>
-</form>
+          <div class="full-span actions-row">
+            <button type="submit" id="sa-save-btn" class="btn-success">Guardar empresa</button>
+            <button type="button" id="sa-reset-btn" class="btn-secondary">Limpiar</button>
+          </div>
+          <p id="sa-status" class="exito full-span"></p>
+        </form>
 
-<div id="sa-empresas-tbody-wrap" style="margin-top:16px;"></div>
-        <div id="sa-empresas-tbody-wrap"></div>
+        <div id="sa-empresas-tbody-wrap" style="margin-top:16px;"></div>
       </div>
 
       <button type="button" class="btn-secondary btn-logout" data-logout>Cerrar Sesión</button>
