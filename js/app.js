@@ -629,65 +629,59 @@ async function guardarMarcajeFirestore(tipo, coords, fotoBlob) {
     return;
   }
 
-  const { lat, lng } = getEmpresaCoords(currentEmpresa);
-  const dist =
-    lat != null && lng != null
-      ? Math.round(distanciaMetros(coords.latitude, coords.longitude, lat, lng))
-      : 0;
+  try {
+    const { lat, lng } = getEmpresaCoords(currentEmpresa);
+    const dist =
+      lat != null && lng != null
+        ? Math.round(distanciaMetros(coords.latitude, coords.longitude, lat, lng))
+        : 0;
 
-  const fecha = fechaCaracas();
-  let fotoUrl = "";
-  if (fotoBlob) {
-    const storageRef = ref(
-      storage,
-      `asistencias/${currentProfile.empresaId}/${fecha}/${currentUser.uid}_${tipo}_${Date.now()}.jpg`
-    );
-    await uploadBytes(storageRef, fotoBlob);
-    fotoUrl = await getDownloadURL(storageRef);
+    const fecha = fechaCaracas();
+    let fotoUrl = "";
+    if (fotoBlob) {
+      const storageRef = ref(
+        storage,
+        `asistencias/${currentProfile.empresaId}/${fecha}/${currentUser.uid}_${tipo}_${Date.now()}.jpg`
+      );
+      await uploadBytes(storageRef, fotoBlob);
+      fotoUrl = await getDownloadURL(storageRef);
+    }
+
+    const campoMap = {
+      entrada: { ts: "entrada", foto: "fotoEntradaUrl", estado: "abierta" },
+      "comida-in": { ts: "comidaIn", foto: null, estado: "comida" },
+      "comida-out": { ts: "comidaOut", foto: null, estado: "abierta" },
+      salida: { ts: "salida", foto: "fotoSalidaUrl", estado: "cerrada" }
+    };
+    const cfg = campoMap[tipo] || campoMap.entrada;
+
+    const payload = {
+      empresaId: currentProfile.empresaId,
+      uid: currentUser.uid,
+      cedula: currentProfile.cedula || "",
+      nombre: currentProfile.nombre || "",
+      tipo,
+      fecha,
+      livenessOk: tipo === "entrada" || tipo === "salida",
+      gps: { lat: coords.latitude, lng: coords.longitude, distanciaM: dist },
+      [cfg.ts]: serverTimestamp(),
+      estado: cfg.estado
+    };
+    if (cfg.foto && fotoUrl) payload[cfg.foto] = fotoUrl;
+
+    await addDoc(collection(db, "asistencias"), payload);
+    if (msg) {
+      msg.textContent = `✅ Marcaje (${tipo}) guardado.`;
+      msg.style.color = "#28a745";
+    }
+    await cargarMiRegistroHoy();
+  } catch (err) {
+    console.error("Error guardando marcaje:", err);
+    if (msg) {
+      msg.textContent = `❌ Error al guardar: ${err.code || err.message}`;
+      msg.style.color = "#dc3545";
+    }
   }
-
-  const campoMap = {
-    entrada: { ts: "entrada", foto: "fotoEntradaUrl", estado: "abierta" },
-    "comida-in": { ts: "comidaIn", foto: null, estado: "comida" },
-    "comida-out": { ts: "comidaOut", foto: null, estado: "abierta" },
-    salida: { ts: "salida", foto: "fotoSalidaUrl", estado: "cerrada" }
-  };
-  const cfg = campoMap[tipo] || campoMap.entrada;
-
-  const payload = {
-    empresaId: currentProfile.empresaId,
-    uid: currentUser.uid,
-    cedula: currentProfile.cedula || "",
-    nombre: currentProfile.nombre || "",
-    tipo,
-    fecha,
-    livenessOk: tipo === "entrada" || tipo === "salida",
-    gps: { lat: coords.latitude, lng: coords.longitude, distanciaM: dist },
-    [cfg.ts]: serverTimestamp(),
-    estado: cfg.estado
-  };
-  if (cfg.foto && fotoUrl) payload[cfg.foto] = fotoUrl;
-
-  await addDoc(collection(db, "asistencias"), payload);
-  if (msg) {
-    msg.textContent = `✅ Marcaje (${tipo}) guardado.`;
-    msg.style.color = "#28a745";
-  }
-  await cargarMiRegistroHoy();
-
-  await addDoc(collection(db, "asistencias"), payload);
-  if (msg) {
-    msg.textContent = `✅ Marcaje (${tipo}) guardado.`;
-    msg.style.color = "#28a745";
-  }
-  await cargarMiRegistroHoy();
-} catch (err) {
-  console.error("Error guardando marcaje:", err);
-  if (msg) {
-    msg.textContent = `❌ Error al guardar: ${err.code || err.message}`;
-    msg.style.color = "#dc3545";
-  }
-}
 }
 
 document.querySelectorAll("[data-tipo]").forEach((btn) => {
